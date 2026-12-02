@@ -1,0 +1,16 @@
+Received: from mail.example.org (mail.example.org [93.184.216.34]) by mx.recipient.example with ESMTPS; Mon, 30 Nov 2026 10:00:03 +0000
+Authentication-Results: mx.recipient.example; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org
+From: "Example Team" <newsletter@example.org>
+To: reader@recipient.example
+Subject: Your weekly project update
+Date: Mon, 30 Nov 2026 10:00:00 +0000
+Message-ID: <weekly-47@example.org>
+Content-Type: text/plain; charset=utf-8
+
+Hi,
+
+Here is the weekly update. The documentation sprint finished on Friday and the next
+planning meeting is on Wednesday at 3 PM. Notes: https://example.org/notes/week-47
+
+Thanks,
+Example Team

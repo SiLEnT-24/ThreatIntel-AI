@@ -1,0 +1,75 @@
+"""Integration tests: FastAPI + in-memory Mongo. Requires `pip install -r requirements-dev.txt`."""
+import os
+os.environ.update(USE_MOCK_DB="true", JWT_SECRET="test-secret-test-secret-test-secret", VIRUSTOTAL_API_KEY="", ABUSEIPDB_API_KEY="", GOOGLE_SAFE_BROWSING_API_KEY="", GEMINI_API_KEY="")
+import jwt, pytest
+from datetime import datetime, timedelta, timezone
+from fastapi.testclient import TestClient
+from app.main import app
+from app.security import create_token
+
+PW = {"name": "Test Admin", "email": "admin@test.io", "password": "Passw0rdTest"}
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def hdr(c):
+    r = c.post("/api/auth/login", json={"email": PW["email"], "password": PW["password"]})
+    if r.status_code != 200:
+        r = c.post("/api/auth/register", json=PW)
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+def test_invalid_login(client):
+    assert client.post("/api/auth/login", json={"email": "x@y.io", "password": "nope12345"}).status_code == 401
+
+
+def test_requires_auth(client):
+    assert client.get("/api/investigations").status_code == 401
+
+
+def test_expired_token(client):
+    t = jwt.encode({"sub": "x", "exp": datetime.now(timezone.utc) - timedelta(minutes=1)}, os.environ["JWT_SECRET"], algorithm="HS256")
+    r = client.get("/api/auth/profile", headers={"Authorization": "Bearer " + t})
+    assert r.status_code == 401 and "expired" in r.json()["detail"].lower()
+
+
+def test_new_tokens_do_not_expire():
+    token = create_token({"id": "test-user", "role": "user"})
+    payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
+    assert "exp" not in payload
+
+
+def test_full_workflow_and_tamper_detection(client):
+    h = hdr(client)
+    inv = client.post("/api/email/samples/01_phishing_spoofed_paypal.eml?lookups=false", headers=h).json()
+    iid = inv["investigation_id"]
+    assert inv["detection"]["classification"] == "MALICIOUS"
+    assert client.post("/api/evidence/verify", json={"investigation_id": iid}, headers=h).json()["verified"] is True
+    assert client.get(f"/api/reports/{iid}/pdf", headers=h).content[:4] == b"%PDF"
+    s = client.get("/api/dashboard/stats", headers=h).json()
+    assert s["totals"]["malicious"] >= 1
+    # tamper with the stored analysis directly in the database -> verification must now fail
+    import asyncio
+    from app.db import get_db
+    asyncio.run(get_db().investigations.update_one({"investigation_id": iid}, {"$set": {"detection.risk_score": 1}}))
+    r = client.post("/api/evidence/verify", json={"investigation_id": iid}, headers=h).json()
+    assert r["verified"] is False and r["status"] == "TAMPERING_DETECTED"
+
+
+def test_upload_validation(client):
+    h = hdr(client)
+    assert client.post("/api/email/upload", files={"file": ("a.exe", b"MZ")}, headers=h).status_code == 415
+    assert client.post("/api/email/upload", files={"file": ("a.eml", b"")}, headers=h).status_code == 422
+
+
+def test_url_check_rejects_internal(client):
+    assert client.post("/api/threat/url-check", json={"value": "http://127.0.0.1/x"}, headers=hdr(client)).status_code == 422
+
+
+def test_unconfigured_services_are_marked_not_faked(client):
+    r = client.post("/api/threat/domain-check", json={"value": "example.com"}, headers=hdr(client)).json()
+    assert r["results"][0]["status"] == "not_configured" and r["results"][0]["reputation"] == "unknown"

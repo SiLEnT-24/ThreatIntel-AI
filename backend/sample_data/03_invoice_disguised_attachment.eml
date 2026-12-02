@@ -1,0 +1,24 @@
+Received: from mailer.shipments-docs.xyz (mailer.shipments-docs.xyz [8.8.4.4]) by mx.recipient.example with ESMTP; Mon, 30 Nov 2026 11:30:10 +0000
+Authentication-Results: mx.recipient.example; spf=softfail smtp.mailfrom=shipments-docs.xyz; dkim=none; dmarc=none
+From: "Accounts Dept" <accounts@shipments-docs.xyz>
+To: finance@recipient.example
+Subject: Overdue invoice - payment required
+Date: Mon, 30 Nov 2026 11:29:55 +0000
+Message-ID: <inv-9981@shipments-docs.xyz>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY42"
+
+--BOUNDARY42
+Content-Type: text/plain; charset=utf-8
+
+Please find the overdue invoice attached. Payment is required immediately by wire transfer.
+
+--BOUNDARY42
+Content-Type: application/pdf; name="invoice_9981.pdf.exe"
+Content-Disposition: attachment; filename="invoice_9981.pdf.exe"
+Content-Transfer-Encoding: base64
+
+TVogSEFSTUxFU1MgREVNTyBGSUxFIC0gTk9UIEVYRUNVVEFCTEUgLSB1c2VkIG9ubHkgZm9yIFRo
+cmVhdEludGVsIEFJIHRlc3Rpbmc=
+
+--BOUNDARY42--

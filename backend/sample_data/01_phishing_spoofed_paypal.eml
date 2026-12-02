@@ -1,0 +1,21 @@
+Received: from mail-gw.internal.local (mail-gw.internal.local [10.0.0.5]) by mx.victim-corp.example with ESMTPS; Mon, 30 Nov 2026 09:02:41 +0000
+Received: from relay.paypa1-secure.top (relay.paypa1-secure.top [1.1.1.1]) by mail-gw.internal.local with ESMTP; Mon, 30 Nov 2026 09:02:39 +0000
+Received: from [8.8.8.8] (unknown [8.8.8.8]) by relay.paypa1-secure.top with ESMTP; Mon, 30 Nov 2026 07:12:05 +0000
+Authentication-Results: mx.victim-corp.example; spf=fail smtp.mailfrom=paypa1-secure.top; dkim=none; dmarc=fail header.from=paypa1-secure.top
+Return-Path: <bounce@mailer-x.xyz>
+From: "PayPal Security" <security@paypa1-secure.top>
+Reply-To: <collect-support@mail-box.xyz>
+To: employee@victim-corp.example
+Subject: URGENT: Your account will be suspended within 24 hours
+Date: Mon, 30 Nov 2026 07:11:58 +0000
+Message-ID: <abc123@mailer-x.xyz>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Dear customer,</p>
+<p>We detected unusual activity. <b>Action required</b>: verify your account and confirm your password immediately or your account will be suspended.</p>
+<p><a href="http://paypal-login.verify-secure.top/signin?id=88">https://www.paypal.com/security</a></p>
+<p>Update your payment and billing information: http://203.0.113.50/pay</p>
+<p>PayPal Security Team</p>
+</body></html>
