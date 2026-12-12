@@ -3,7 +3,7 @@
 AI-powered email threat detection, forensic analysis, threat-intelligence correlation, IP geolocation and evidence management.
 Built for **SIH Problem Statement 26106** (AICTE · Cyber Security Cell).
 
-**Stack:** React + Vite + TypeScript + Tailwind + Recharts + Leaflet · FastAPI + Pydantic · MongoDB · Gemini · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
+**Stack (see Figure 6.1 mapping below):** React + Vite + TypeScript + Tailwind + Recharts + Leaflet · FastAPI + Pydantic · MongoDB · Gemini · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
 
 ## Folder structure
 ```
@@ -91,3 +91,15 @@ Threat `POST /api/threat/url-check|ip-check|domain-check|hash-check`, `POST /api
 AI `POST /api/ai/investigate` · Cases `GET /api/investigations`, `GET|DELETE /api/investigations/{id}`, `PATCH .../status`, `POST .../notes` ·
 Evidence `GET /api/evidence/{id}`, `POST /api/evidence/verify` · Reports `GET /api/reports/{id}/pdf` · `GET /api/dashboard/stats` · Admin `/api/admin/users|audit-logs|health`.
 Interactive docs at `/docs`.
+
+## Architecture mapping (Figure 6.1)
+| Layer / box | Implementation |
+|---|---|
+| Presentation: risk meter, reasons, Leaflet map, evidence verification, PDF download | `frontend/src/components/Widgets.tsx`, `pages/Core.tsx` |
+| Application: login & cases, email parser (.eml / .mbox), risk-score combiner, report generator | `routers/*`, `services/email_parser.py`, `services/detector.py::finalize`, `services/report.py` (ReportLab) |
+| Module 1 - AI threat detection | rules + URL checks + SPF/DKIM/DMARC (`detector.py`, `forensics.py`) **+ TF-IDF/Random Forest (`ml.py`) + optional DistilBERT (`USE_DISTILBERT=true`)** |
+| Module 2 - Geolocation | Received-header IP extraction (`forensics.py`) + GeoLite2 offline DB (`GEOLITE2_DB_PATH`) with IP-API fallback (`geo.py`) |
+| Module 3 - Forensic evidence | SHA-256, case ID, timestamps, hash-chain verify (`evidence.py`) + optional Solidity anchor (`contracts/EvidenceRegistry.sol`, `chain_anchor.py`) |
+| Data layer | **MongoDB** (cases, results, evidence ledger, uploaded emails stored in `evidence_files`), GeoLite2 `.mmdb`, blockchain test network |
+
+The ML classifier is trained from a small seed corpus (`ml_corpus.py`); replace it with a real labelled dataset before claiming accuracy figures.

@@ -28,6 +28,17 @@ class Settings:
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     max_upload_bytes = int(float(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024)
+    use_distilbert = _bool("USE_DISTILBERT")
+    distilbert_model = os.getenv("DISTILBERT_MODEL", "distilbert-base-uncased-finetuned-sst-2-english")
+    geolite2_path = os.getenv("GEOLITE2_DB_PATH", "")
+    chain_rpc = os.getenv("CHAIN_RPC_URL", "")
+    chain_contract = os.getenv("CHAIN_CONTRACT_ADDRESS", "")
+    chain_private_key = os.getenv("CHAIN_PRIVATE_KEY", "")
+    max_mbox_messages = int(os.getenv("MAX_MBOX_MESSAGES", "20"))
+    jwt_expire_hours = float(os.getenv("JWT_EXPIRE_HOURS", "24"))   # 0 = tokens never expire (not recommended)
+    admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()      # if set, ONLY this address becomes the first admin
+    max_failed_logins = int(os.getenv("MAX_FAILED_LOGINS", "5"))
+    lockout_seconds = int(os.getenv("LOCKOUT_SECONDS", "900"))
     http_timeout = float(os.getenv("EXTERNAL_TIMEOUT_SECONDS", "8"))
 
 

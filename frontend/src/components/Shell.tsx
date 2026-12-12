@@ -11,7 +11,10 @@ export function useTheme() {
 }
 export const ThemeButton = () => { const { light, toggle } = useTheme(); return <button onClick={toggle} className="btn-ghost !px-3" aria-label="Toggle theme">{light ? <Moon size={18} /> : <Sun size={18} />}</button> }
 export const Logo = ({ size = 34 }: { size?: number }) => (
-  <span className="flex items-center gap-2.5 font-extrabold tracking-tight"><span className="grid place-items-center rounded-xl bg-gradient-to-br from-brand to-accent shadow-glow" style={{ width: size, height: size }}><ShieldCheck size={size * 0.58} className="text-white" /></span><span>ThreatIntel <span className="gradient-text">AI</span></span></span>
+  <span className="flex items-center gap-2.5 font-bold tracking-tight">
+    <span className="grid place-items-center rounded-md bg-brand" style={{ width: size, height: size }}><ShieldCheck size={size * 0.56} className="text-white" /></span>
+    <span>ThreatIntel <span className="accent-text">AI</span></span>
+  </span>
 )
 
 const NAV = [
@@ -31,7 +34,7 @@ function NavList({ onNav }: { onNav: () => void }) {
           <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted/80">{g.g}</p>
           {g.items.map(([to, label, Icon]: any) => (
             <NavLink key={to} to={to} end={to === '/app' || to === '/app/admin'} onClick={onNav}
-              className={({ isActive }) => `flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-medium transition ${isActive ? 'bg-gradient-to-r from-brand/20 to-accent/10 text-ink ring-1 ring-brand/30' : 'text-muted hover:text-ink hover:bg-surface2/70'}`}>
+              className={({ isActive }) => `flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm font-medium transition ${isActive ? 'bg-surface2 text-ink bar-left' : 'text-muted hover:text-ink hover:bg-surface2/60'}`}>
               <Icon size={18} />{label}
             </NavLink>
           ))}
@@ -51,7 +54,7 @@ export function AppShell() {
       <div className="px-5 h-16 flex items-center shrink-0"><Link to="/"><Logo /></Link></div>
       <div className="flex-1 overflow-y-auto px-3 pb-4"><NavList onNav={() => setOpen(false)} /></div>
       <div className="p-3 border-t border-line shrink-0">
-        <div className="flex items-center gap-3 px-2 mb-2"><div className="h-9 w-9 rounded-full bg-gradient-to-br from-brand to-accent grid place-items-center font-bold text-white text-sm">{user.name[0]?.toUpperCase()}</div>
+        <div className="flex items-center gap-3 px-2 mb-2"><div className="h-9 w-9 rounded-full bg-brand grid place-items-center font-bold text-white text-sm">{user.name[0]?.toUpperCase()}</div>
           <div className="min-w-0"><p className="text-sm font-semibold truncate">{user.name}</p><p className="text-[11px] text-muted capitalize">{user.role}</p></div></div>
         <button onClick={logout} className="btn-ghost w-full"><LogOut size={16} />Log out</button>
       </div>

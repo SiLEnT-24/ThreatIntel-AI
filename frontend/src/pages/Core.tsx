@@ -8,7 +8,7 @@ import { Badge, ClsBadge, Empty, PageHeader, Skeleton, Spinner, Stat, Table, Tab
 import { fmt, short, STATUSES, CLS, SEV_COLOR } from '../lib/utils'
 import { RiskGauge, ForensicsView, IocTable, GeoMap, IpCards, EvidencePanel } from '../components/Widgets'
 
-const PIE = { SAFE: '#22c55e', SUSPICIOUS: '#f59e0b', MALICIOUS: '#ef4444', INCONCLUSIVE: '#64748b' } as Record<string, string>
+const PIE = { SAFE: '#3FA66B', SUSPICIOUS: '#D1980B', MALICIOUS: '#C6473F', INCONCLUSIVE: '#8B93A4' } as Record<string, string>
 const tip = { contentStyle: { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', borderRadius: 12, fontSize: 12 } }
 
 export function Dashboard() {
@@ -22,17 +22,25 @@ export function Dashboard() {
     <div className="space-y-6">
       <PageHeader title={`Welcome, ${user?.name.split(' ')[0]}`} sub="Security operations overview. Every figure is computed from stored investigation records.">
         <Link to="/app/analyze" className="btn-primary"><Mail size={18} />New analysis</Link></PageHeader>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <Stat icon={<Mail size={20} />} label="Emails analysed" value={t.analysed} /><Stat icon={<ShieldCheck size={20} />} label="Safe" value={t.safe} tone="ok" />
-        <Stat icon={<ShieldAlert size={20} />} label="Suspicious" value={t.suspicious} tone="warn" /><Stat icon={<ShieldX size={20} />} label="Malicious" value={t.malicious} tone="bad" />
-        <Stat icon={<Flame size={20} />} label="High-risk threats" value={t.high_risk} tone="bad" /><Stat icon={<Globe2 size={20} />} label="Suspicious IPs (verified)" value={t.suspicious_ips} tone="accent" />
-        <Stat icon={<Link2 size={20} />} label="Malicious URLs (verified)" value={t.malicious_urls} tone="cyan" /><Stat icon={<FolderSearch size={20} />} label="Investigations" value={t.investigations} />
+      <div>
+        <p className="text-xs font-semibold text-muted mb-2">Verdicts</p>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <Stat icon={<ShieldCheck size={20} />} label="Safe" value={t.safe} tone="ok" /><Stat icon={<ShieldAlert size={20} />} label="Suspicious" value={t.suspicious} tone="warn" />
+          <Stat icon={<ShieldX size={20} />} label="Malicious" value={t.malicious} tone="bad" /><Stat icon={<Flame size={20} />} label="High-risk threats" value={t.high_risk} tone="bad" />
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-semibold text-muted mb-2">Activity</p>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <Stat icon={<Mail size={20} />} label="Emails analysed" value={t.analysed} /><Stat icon={<FolderSearch size={20} />} label="Investigations" value={t.investigations} />
+          <Stat icon={<Globe2 size={20} />} label="Suspicious IPs (verified)" value={t.suspicious_ips} tone="accent" /><Stat icon={<Link2 size={20} />} label="Malicious URLs (verified)" value={t.malicious_urls} tone="cyan" />
+        </div>
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="card card-pad lg:col-span-2"><h3 className="font-bold mb-4">Investigation activity · last 14 days</h3>
-          <div className="h-64"><ResponsiveContainer><AreaChart data={data.timeline}><defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b82f6" stopOpacity={0.5} /><stop offset="1" stopColor="#3b82f6" stopOpacity={0} /></linearGradient></defs>
+          <div className="h-64"><ResponsiveContainer><AreaChart data={data.timeline}><defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C48A2A" stopOpacity={0.5} /><stop offset="1" stopColor="#C48A2A" stopOpacity={0} /></linearGradient></defs>
             <CartesianGrid stroke="rgb(var(--border))" strokeOpacity={0.4} vertical={false} /><XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} tick={{ fontSize: 11, fill: 'rgb(var(--muted))' }} /><YAxis allowDecimals={false} width={28} tick={{ fontSize: 11, fill: 'rgb(var(--muted))' }} /><Tooltip {...tip} />
-            <Area type="monotone" dataKey="investigations" stroke="#3b82f6" strokeWidth={2.5} fill="url(#ar)" /></AreaChart></ResponsiveContainer></div></div>
+            <Area type="monotone" dataKey="investigations" stroke="#C48A2A" strokeWidth={2.5} fill="url(#ar)" /></AreaChart></ResponsiveContainer></div></div>
         <div className="card card-pad"><h3 className="font-bold mb-2">Threat distribution</h3>
           {t.analysed === 0 ? <Empty title="No data yet" /> : <div className="h-56"><ResponsiveContainer><PieChart><Pie data={data.distribution.filter((d: any) => d.value)} dataKey="value" nameKey="name" innerRadius={52} outerRadius={80} paddingAngle={3} stroke="none">{data.distribution.filter((d: any) => d.value).map((d: any) => <Cell key={d.name} fill={PIE[d.name]} />)}</Pie><Tooltip {...tip} /></PieChart></ResponsiveContainer></div>}
           <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">{data.distribution.map((d: any) => <span key={d.name} className="text-xs text-muted flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: PIE[d.name] }} />{d.name.toLowerCase()} {d.value}</span>)}</div></div>
@@ -85,20 +93,20 @@ export function Analyzer() {
     <div className="max-w-4xl mx-auto">
       <PageHeader title="Email Analyzer" sub="Submit an email by any method. Original content is hashed and preserved as evidence; nothing is executed or opened." />
       <div className="card card-pad">
-        <Tabs value={mode} onChange={setMode} tabs={[{ id: 'upload', label: 'Upload .eml', icon: <UploadCloud size={16} /> }, { id: 'paste', label: 'Paste content', icon: <ClipboardPaste size={16} /> }, { id: 'headers', label: 'Headers only', icon: <FileCode2 size={16} /> }]} />
+        <Tabs value={mode} onChange={setMode} tabs={[{ id: 'upload', label: 'Upload .eml / .mbox', icon: <UploadCloud size={16} /> }, { id: 'paste', label: 'Paste content', icon: <ClipboardPaste size={16} /> }, { id: 'headers', label: 'Headers only', icon: <FileCode2 size={16} /> }]} />
         {mode === 'upload' ? (
           <div onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={onDrop} onClick={() => inp.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && inp.current?.click()}
             className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition ${drag ? 'border-brand bg-brand/10' : 'border-line hover:border-brand/60 hover:bg-surface2/40'}`}>
-            <UploadCloud className="mx-auto text-brand mb-3" size={40} />{file ? <><p className="font-semibold">{file.name}</p><p className="text-xs text-muted">{(file.size / 1024).toFixed(1)} KB · click to change</p></> : <><p className="font-semibold">Drop an .eml file or tap to browse</p><p className="text-xs text-muted mt-1">Max 10 MB · parsed safely, never executed</p></>}
-            <input ref={inp} type="file" accept=".eml,.txt,message/rfc822" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></div>
+            <UploadCloud className="mx-auto text-brand mb-3" size={40} />{file ? <><p className="font-semibold">{file.name}</p><p className="text-xs text-muted">{(file.size / 1024).toFixed(1)} KB · click to change</p></> : <><p className="font-semibold">Drop an .eml / .mbox file or tap to browse</p><p className="text-xs text-muted mt-1">Max 10 MB · parsed safely, never executed</p></>}
+            <input ref={inp} type="file" accept=".eml,.mbox,.txt,message/rfc822" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></div>
         ) : <textarea className="input !py-3 font-mono text-xs" rows={12} placeholder={mode === 'paste' ? 'Paste the full raw email (with headers) or just the message text…' : 'Paste the full email headers (Received, Authentication-Results, From, …)'} value={text} onChange={(e) => setText(e.target.value)} />}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-5">
           <label className="flex items-start gap-3 text-sm cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={lookups} onChange={(e) => setLookups(e.target.checked)} /><span><b>Run external threat-intelligence lookups</b><span className="block text-xs text-muted">Sends URLs, domains, IPs and hashes (never file contents) to configured services.</span></span></label>
           <button className="btn-primary !min-h-[50px] sm:min-w-44" disabled={!ready || busy} onClick={submit}>{busy ? <Spinner /> : <Play size={18} />}Analyse email</button></div>
         {busy && <div className="mt-5 rounded-xl bg-surface2/60 p-4 border border-line"><ul className="grid sm:grid-cols-2 gap-2">{STEPS.map((s, i) => <li key={s} className={`flex items-center gap-2 text-sm ${i <= step ? 'text-ink' : 'text-muted/60'}`}>{i < step ? <ShieldCheck size={16} className="text-ok" /> : i === step ? <Spinner size={16} /> : <span className="h-4 w-4 rounded-full border border-line" />}{s}</li>)}</ul></div>}
       </div>
-      <div className="card card-pad mt-5"><div className="flex items-center gap-2 mb-1"><FlaskConical size={18} className="text-accent" /><h3 className="font-bold">Safe demonstration dataset</h3></div><p className="text-xs text-muted mb-4">Harmless, pre-built sample emails for demos and testing.</p>
-        <div className="grid sm:grid-cols-3 gap-3">{(samples || []).map((s: any) => <button key={s.name} disabled={busy} className="btn-ghost !justify-start text-left !py-3 h-auto" onClick={() => run(() => api(`/api/email/samples/${s.name}${q}`, { method: 'POST' }))}><FlaskConical size={16} className="shrink-0 text-accent" /><span>{s.label}</span></button>)}</div></div>
+      <div className="mt-6 pt-5 border-t border-line border-dashed"><div className="flex items-center gap-2 mb-1 text-muted"><FlaskConical size={16} /><h3 className="font-semibold text-sm">Prefer to try it first? Use a safe demonstration email</h3></div><p className="text-xs text-muted mb-3">Harmless, pre-built samples — no upload needed.</p>
+        <div className="flex flex-wrap gap-2">{(samples || []).map((s: any) => <button key={s.name} disabled={busy} className="btn-ghost !min-h-[38px] !py-1.5 !px-3 text-xs" onClick={() => run(() => api(`/api/email/samples/${s.name}${q}`, { method: 'POST' }))}>{s.label}</button>)}</div></div>
     </div>
   )
 }
@@ -108,14 +116,20 @@ export function History() {
   const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), page: String(page), limit: '15' }).toString()
   const { data, loading, error } = useLoad(() => api('/api/investigations?' + qs), [qs])
   const set = (k: string, v: string) => { setF({ ...f, [k]: v }); setPage(1) }
+  const set2 = (next: typeof f) => { setF(next); setPage(1) }
   return (
     <div>
       <PageHeader title="Investigation History" sub="Search, filter and manage all investigations."><Link to="/app/analyze" className="btn-primary">New analysis</Link></PageHeader>
-      <div className="card card-pad mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative lg:col-span-2"><Search size={16} className="absolute left-3.5 top-3.5 text-muted" /><input className="input !pl-10" placeholder="Search ID, subject, sender" value={f.q} onChange={(e) => set('q', e.target.value)} /></div>
-        <select className="input" value={f.severity} onChange={(e) => set('severity', e.target.value)}><option value="">Any severity</option>{['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'].map((s) => <option key={s}>{s}</option>)}</select>
-        <select className="input" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">Any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        <input type="date" className="input" aria-label="From date" value={f.date_from} onChange={(e) => set('date_from', e.target.value)} /><input type="date" className="input" aria-label="To date" value={f.date_to} onChange={(e) => set('date_to', e.target.value)} /></div>
+      <div className="card card-pad mb-4">
+        <div className="flex items-center justify-between mb-3"><h3 className="font-bold text-sm">Filters</h3>
+          {(f.q || f.severity || f.status || f.date_from || f.date_to) && <button className="text-xs font-semibold text-brand" onClick={() => set2({ q: '', severity: '', status: '', classification: '', date_from: '', date_to: '' })}>Clear filters</button>}</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="lg:col-span-2"><label className="label" htmlFor="f-q">Search</label><div className="relative"><Search size={16} className="absolute left-3.5 top-3.5 text-muted" /><input id="f-q" className="input !pl-10" placeholder="ID, subject, sender" value={f.q} onChange={(e) => set('q', e.target.value)} /></div></div>
+          <div><label className="label" htmlFor="f-sev">Severity</label><select id="f-sev" className="input" value={f.severity} onChange={(e) => set('severity', e.target.value)}><option value="">Any severity</option>{['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'].map((s) => <option key={s}>{s}</option>)}</select></div>
+          <div><label className="label" htmlFor="f-st">Status</label><select id="f-st" className="input" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">Any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
+          <div><label className="label" htmlFor="f-from">From date</label><input id="f-from" type="date" className="input" value={f.date_from} onChange={(e) => set('date_from', e.target.value)} /></div>
+          <div><label className="label" htmlFor="f-to">To date</label><input id="f-to" type="date" className="input" value={f.date_to} onChange={(e) => set('date_to', e.target.value)} /></div>
+        </div></div>
       <div className="card card-pad">{loading ? <Skeleton className="h-64" /> : error ? <Empty title="Error" sub={error} /> : !data?.items.length ? <Empty title="No investigations found" sub="Try adjusting the filters." /> : <>
         <InvTable items={data.items} /><div className="flex items-center justify-between mt-4 text-sm"><span className="text-muted">{data.total} total</span>
           <div className="flex gap-2"><button className="btn-ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn-ghost" disabled={page * data.limit >= data.total} onClick={() => setPage(page + 1)}>Next</button></div></div></>}</div>

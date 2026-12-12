@@ -85,7 +85,7 @@ export function GeoMap({ points, height = 380 }: { points: any[]; height?: numbe
     const map = L.map(el.current, { scrollWheelZoom: false, worldCopyJump: true }).setView([20, 10], 2)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }).addTo(map)
     const ok = points.filter((p) => p.status === 'ok' && p.lat != null)
-    const col = (p: any) => (p.reputation?.reputation === 'malicious' ? '#ef4444' : p.reputation?.reputation === 'suspicious' ? '#f59e0b' : '#3b82f6')
+    const col = (p: any) => (p.reputation?.reputation === 'malicious' ? '#C6473F' : p.reputation?.reputation === 'suspicious' ? '#D1980B' : '#5A8CBD')
     ok.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 9, color: col(p), fillColor: col(p), fillOpacity: 0.55, weight: 2 }).addTo(map)
       .bindPopup(`<b>${p.ip}</b><br/>${[p.city, p.region, p.country].filter(Boolean).join(', ')}<br/>${p.isp || ''}<br/><i>Approximate location</i>`))
     if (ok.length) map.fitBounds(L.latLngBounds(ok.map((p) => [p.lat, p.lon] as [number, number])), { padding: [40, 40], maxZoom: 6 })
@@ -121,6 +121,7 @@ export function EvidencePanel({ id }: { id: string }) {
         <div className="flex gap-2 items-start"><code className="text-xs font-mono break-all flex-1 bg-bg/60 rounded-lg p-3 border border-line">{d.evidence.sha256}</code>
           <button className="btn-ghost !px-3" onClick={() => { copy(d.evidence.sha256); toast('info', 'Hash copied') }} aria-label="Copy hash"><Copy size={16} /></button></div>
         <p className="text-xs text-muted mt-2">{d.evidence.size} bytes · {d.evidence.filename}</p>
+        {d.evidence.anchor && <p className="text-xs text-muted mt-1">Blockchain test-network anchor: <b>{d.evidence.anchor.status.replace('_', ' ')}</b>{d.evidence.anchor.tx_hash ? <> · tx <span className="font-mono break-all">{d.evidence.anchor.tx_hash}</span></> : null}</p>}
         <div className="grid sm:grid-cols-[1fr_auto] gap-2 mt-4"><input className="input font-mono text-xs" placeholder="Optional: paste a SHA-256 to compare with the evidence" value={h} onChange={(e) => setH(e.target.value)} />
           <button className="btn-primary" onClick={verify} disabled={busy}>{busy ? <Spinner /> : <ShieldCheck size={18} />}Verify integrity</button></div>
         {res && <ul className="mt-4 space-y-2">{res.checks.map((c: any, i: number) => <li key={i} className="flex gap-2 text-sm">{c.passed ? <Check className="text-ok shrink-0" size={18} /> : <ShieldX className="text-bad shrink-0" size={18} />}<span><b>{c.name}</b><span className="text-muted text-xs block break-all">{c.detail}</span></span></li>)}</ul>}

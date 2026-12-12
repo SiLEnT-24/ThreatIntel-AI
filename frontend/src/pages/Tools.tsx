@@ -16,7 +16,7 @@ function WithInvestigation({ title, sub, children }: { title: string; sub: strin
   )
 }
 
-export const Forensics = () => <WithInvestigation title="Email Forensics" sub="Delivery path, authentication results, header anomalies and timeline."> {(inv) => <ForensicsView inv={inv} />} </WithInvestigation>
+export const Forensics = () => <WithInvestigation title="Email Forensics" sub="Delivery path, authentication results, header anomalies and timeline.">{(inv) => <ForensicsView inv={inv} />}</WithInvestigation>
 
 export function Intel() {
   const [type, setType] = useState('url'); const [val, setVal] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<any>(null); const toast = useToast()
@@ -70,7 +70,7 @@ export function Assistant() {
         <div className="card flex flex-col min-h-[520px]"><div className="p-4 border-b border-line flex items-center gap-2"><Sparkles size={18} className="text-accent" /><b>AI explanation</b><Badge tone="accent">AI-generated</Badge></div>
           <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[60vh]">
             {msgs.length === 0 && <div><p className="text-sm text-muted mb-3">Ask a question or pick a suggestion:</p><div className="flex flex-wrap gap-2">{PROMPTS.map((p) => <button key={p} className="btn-ghost !min-h-[40px] !text-xs" onClick={() => ask(p)}>{p}</button>)}<button className="btn-primary !min-h-[40px] !text-xs" onClick={() => ask('Write a concise investigation summary for a security analyst.')}>Generate investigation summary</button></div></div>}
-            {msgs.map((m, i) => m.role === 'user' ? <div key={i} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-gradient-to-r from-brand to-accent text-white px-4 py-2.5 text-sm w-fit">{m.text}</div> :
+            {msgs.map((m, i) => m.role === 'user' ? <div key={i} className="ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-brand text-white px-4 py-2.5 text-sm w-fit">{m.text}</div> :
               <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div><p className="text-[11px] text-muted mt-1.5 flex items-center gap-1.5"><Badge tone={m.source === 'gemini' ? 'accent' : 'warn'}>{m.source}</Badge>{m.disclaimer}</p></div>)}
             {busy && <div className="flex items-center gap-2 text-sm text-muted"><Spinner size={16} />Analysing findings…</div>}<div ref={end} /></div>
           <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" placeholder="Ask about this investigation…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
@@ -94,7 +94,7 @@ export function Attachments() {
   )
 }
 
-export const Evidence = () => <WithInvestigation title="Evidence Management" sub="SHA-256 integrity, append-only event history and one-click verification."> {(inv) => <EvidencePanel id={inv.investigation_id} />} </WithInvestigation>
+export const Evidence = () => <WithInvestigation title="Evidence Management" sub="SHA-256 integrity, append-only event history and one-click verification.">{(inv) => <EvidencePanel id={inv.investigation_id} />}</WithInvestigation>
 
 export function Reports() {
   const { data, loading } = useLoad(() => api('/api/investigations?limit=100')); const [busy, setBusy] = useState(''); const toast = useToast()
@@ -113,7 +113,7 @@ export function Profile() {
   const save = async (e: FormEvent) => { e.preventDefault(); setBusy(true); try { await api('/api/auth/profile', { method: 'PATCH', body: { name, ...(nw ? { current_password: cur, new_password: nw } : {}) } }); await refresh(); setCur(''); setNw(''); toast('ok', 'Profile updated') } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
   return (
     <div className="max-w-2xl"><PageHeader title="Profile" />
-      <div className="card card-pad flex items-center gap-4 mb-4"><div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand to-accent grid place-items-center text-2xl font-bold text-white">{user?.name[0]?.toUpperCase()}</div><div><p className="font-bold text-lg">{user?.name}</p><p className="text-sm text-muted">{user?.email}</p><div className="mt-1"><Badge tone="accent">{user?.role}</Badge></div></div></div>
+      <div className="card card-pad flex items-center gap-4 mb-4"><div className="h-16 w-16 rounded-full bg-brand grid place-items-center text-2xl font-bold text-white">{user?.name[0]?.toUpperCase()}</div><div><p className="font-bold text-lg">{user?.name}</p><p className="text-sm text-muted">{user?.email}</p><div className="mt-1"><Badge tone="accent">{user?.role}</Badge></div></div></div>
       <form onSubmit={save} className="card card-pad space-y-4"><div><label className="label" htmlFor="pn">Name</label><input id="pn" className="input" minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="grid sm:grid-cols-2 gap-3"><div><label className="label" htmlFor="pc">Current password</label><input id="pc" type="password" autoComplete="current-password" className="input" value={cur} onChange={(e) => setCur(e.target.value)} /></div><div><label className="label" htmlFor="pw">New password</label><input id="pw" type="password" autoComplete="new-password" className="input" minLength={8} value={nw} onChange={(e) => setNw(e.target.value)} /></div></div>
         <button className="btn-primary" disabled={busy}>{busy && <Spinner />}Save changes</button></form></div>

@@ -33,20 +33,27 @@ export function PublicLayout() {
 }
 
 const Sec = ({ id, title, sub, children }: { id?: string; title: string; sub?: string; children: ReactNode }) => (
-  <section id={id} className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 scroll-mt-16"><div className="text-center max-w-2xl mx-auto mb-10"><h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{title}</h2>{sub && <p className="text-muted mt-3">{sub}</p>}</div>{children}</section>)
+  <section id={id} className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 scroll-mt-16"><div className="text-center max-w-2xl mx-auto mb-10"><h2 className="text-3xl sm:text-4xl font-bold tracking-tight">{title}</h2>{sub && <p className="text-muted mt-3">{sub}</p>}</div>{children}</section>)
 
 function Illustration() {
+  // A stack of case files with one flagged record pulled forward — the investigator's own mental model,
+  // not a generic radar/shield graphic.
   return (
-    <div className="relative mx-auto w-full max-w-md aspect-square animate-float" aria-hidden>
-      <div className="absolute inset-6 rounded-full bg-gradient-to-br from-brand/30 to-accent/30 blur-3xl" />
+    <div className="relative mx-auto w-full max-w-md aspect-square" aria-hidden>
       <svg viewBox="0 0 400 400" className="relative w-full h-full">
-        <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset=".5" stopColor="#3b82f6" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
-        {[170, 130, 90].map((r) => <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="rgb(var(--border))" strokeDasharray="4 6" />)}
-        <g className="origin-center animate-sweep" style={{ transformOrigin: '200px 200px' }}><path d="M200 200 L370 200 A170 170 0 0 0 320 80 Z" fill="url(#g1)" opacity=".18" /></g>
-        <path d="M200 90 L290 125 V205 C290 255 250 290 200 312 C150 290 110 255 110 205 V125 Z" fill="rgb(var(--surface))" stroke="url(#g1)" strokeWidth="3" />
-        <rect x="150" y="165" width="100" height="70" rx="10" fill="none" stroke="url(#g1)" strokeWidth="3" /><path d="M152 170 L200 208 L248 170" fill="none" stroke="url(#g1)" strokeWidth="3" />
-        <circle cx="262" cy="150" r="14" fill="#ef4444" /><text x="262" y="156" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff">!</text>
-        {[[70, 120], [330, 280], [95, 295], [320, 110]].map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="7" fill="#22d3ee" /><circle cx={x} cy={y} r="14" fill="none" stroke="#22d3ee" opacity=".4" /></g>)}
+        <rect x="70" y="250" width="260" height="60" rx="6" fill="rgb(var(--surface2))" stroke="rgb(var(--border))" />
+        <rect x="55" y="225" width="260" height="60" rx="6" fill="rgb(var(--surface2))" stroke="rgb(var(--border))" />
+        <rect x="90" y="120" width="230" height="120" rx="8" fill="rgb(var(--surface))" stroke="rgb(var(--brand))" strokeWidth="2.5" />
+        <line x1="110" y1="150" x2="280" y2="150" stroke="rgb(var(--border))" strokeWidth="2" />
+        <line x1="110" y1="170" x2="260" y2="170" stroke="rgb(var(--border))" strokeWidth="2" />
+        <line x1="110" y1="190" x2="270" y2="190" stroke="rgb(var(--border))" strokeWidth="2" />
+        <rect x="90" y="120" width="54" height="22" fill="rgb(var(--bad))" />
+        <text x="117" y="135" textAnchor="middle" fontSize="11" fontWeight="700" fill="white" fontFamily="IBM Plex Mono, monospace">RISK 92</text>
+        <g fontFamily="IBM Plex Mono, monospace" fontSize="11" fill="rgb(var(--muted))">
+          <text x="300" y="265">SHA-256</text><text x="300" y="285">8f3a…e21c</text>
+        </g>
+        <circle cx="325" cy="150" r="9" fill="rgb(var(--accent))" />
+        <circle cx="70" cy="100" r="6" fill="rgb(var(--warn))" />
       </svg>
     </div>
   )
@@ -65,7 +72,7 @@ export function Home() {
       <section className="relative overflow-hidden hero-bg">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-[1.15fr_1fr] gap-10 items-center">
           <div><span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-xs font-semibold text-muted"><Zap size={14} className="text-cyan" />SIH 2026 · PS 26106 · AICTE Cyber Security Cell</span>
-            <h1 className="mt-5 text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.05]">Detect Email Threats. Investigate Cyber Attacks. <span className="gradient-text">Protect Digital Communication.</span></h1>
+            <h1 className="mt-5 text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.05]">Every suspicious email, traced back to its evidence.</h1>
             <p className="mt-5 text-base sm:text-lg text-muted max-w-xl">An intelligent cybersecurity platform combining AI, threat intelligence, geolocation and digital forensics to identify and investigate email-based cyber threats.</p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3"><Link to="/register" className="btn-primary !min-h-[52px] !px-7 text-base">Start Investigation <ArrowRight size={18} /></Link><a href="#features" className="btn-ghost !min-h-[52px] !px-7 text-base">Explore Platform</a></div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">{['Explainable scoring', 'No fabricated results', 'Evidence integrity'].map((t) => <li key={t} className="flex items-center gap-2"><CheckCircle2 size={16} className="text-ok" />{t}</li>)}</ul></div>
@@ -73,13 +80,13 @@ export function Home() {
       <Sec title="Platform overview" sub="More than a phishing checker — one connected workflow from raw email to court-ready evidence.">
         <div className="grid sm:grid-cols-3 gap-4">{[[Layers, 'Integrated workflow', 'Detection, forensics, intelligence, geolocation and reporting in a single investigation record.'], [Eye, 'Explainable by design', 'Every point of risk links to a finding and its evidence. AI never overrides verified facts.'], [Fingerprint, 'Forensic integrity', 'Original evidence is preserved with SHA-256 hashes and an append-only ledger.']].map(([I, t, d]: any) => <div key={t} className="card card-pad"><I className="text-brand mb-3" size={26} /><h3 className="font-bold text-lg">{t}</h3><p className="text-sm text-muted mt-1.5">{d}</p></div>)}</div></Sec>
       <Sec id="features" title="Core features" sub="Everything an analyst needs to investigate an email-borne threat.">
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{FEATURES.map(([I, t, d]) => <div key={t} className="card card-pad hover:border-brand/50 hover:-translate-y-1 transition"><div className="h-11 w-11 rounded-xl bg-gradient-to-br from-brand/20 to-accent/20 grid place-items-center mb-4"><I size={22} className="text-brand" /></div><h3 className="font-bold">{t}</h3><p className="text-sm text-muted mt-1.5">{d}</p></div>)}</div></Sec>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{FEATURES.map(([I, t, d]) => <div key={t} className="card card-pad hover:border-brand/50 hover:-translate-y-1 transition"><div className="h-11 w-11 rounded-md bg-brand/10 grid place-items-center mb-4"><I size={22} className="text-brand" /></div><h3 className="font-bold">{t}</h3><p className="text-sm text-muted mt-1.5">{d}</p></div>)}</div></Sec>
       <Sec id="how" title="How it works">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">{STEPS.map(([t, d], i) => <div key={t} className="card card-pad relative"><span className="text-5xl font-black gradient-text opacity-80">{i + 1}</span><h3 className="font-bold mt-2">{t}</h3><p className="text-sm text-muted mt-1">{d}</p></div>)}</div></Sec>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">{STEPS.map(([t, d], i) => <div key={t} className="card card-pad relative bar-left"><span className="font-mono text-xs text-brand">{String(i + 1).padStart(2, '0')}</span><h3 className="font-bold mt-2">{t}</h3><p className="text-sm text-muted mt-1">{d}</p></div>)}</div></Sec>
       <Sec id="tech" title="Technology stack"><div className="flex flex-wrap justify-center gap-2.5">{TECH.map((t) => <span key={t} className="card px-4 py-2 text-sm font-semibold">{t}</span>)}</div></Sec>
       <Sec title="Security & privacy" sub="Uploaded emails, links and files are treated as untrusted input.">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">{[[Lock, 'JWT + bcrypt', 'Hashed passwords, role-based access.'], [ServerCog, 'No code execution', 'Attachments are never opened or run.'], [Eye, 'No auto-visiting', 'Suspicious URLs are never fetched.'], [ShieldCheck, 'Privacy-first', 'Only hashes of files leave the system.']].map(([I, t, d]: any) => <div key={t} className="card card-pad text-center"><I className="mx-auto text-cyan mb-3" size={26} /><p className="font-bold">{t}</p><p className="text-sm text-muted mt-1">{d}</p></div>)}</div></Sec>
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-20"><div className="card card-pad !p-8 sm:!p-12 text-center hero-bg"><h2 className="text-3xl font-extrabold">Ready to investigate?</h2><p className="text-muted mt-2">Create an account and analyse a safe sample email in under a minute.</p><Link to="/register" className="btn-primary mt-6 !min-h-[52px] !px-8">Get Started <ArrowRight size={18} /></Link></div></section>
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-20"><div className="card card-pad !p-8 sm:!p-12 text-center hero-bg"><h2 className="text-3xl font-bold">Ready to investigate?</h2><p className="text-muted mt-2">Create an account and analyse a safe sample email in under a minute.</p><Link to="/register" className="btn-primary mt-6 !min-h-[52px] !px-8">Get Started <ArrowRight size={18} /></Link></div></section>
     </>
   )
 }
@@ -87,7 +94,7 @@ export function Home() {
 export function About() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-14 space-y-8">
-      <div><h1 className="text-4xl font-extrabold">About <span className="gradient-text">ThreatIntel AI</span></h1><p className="text-muted mt-3">Developed for Smart India Hackathon Problem Statement 26106 — AI-powered email threat detection, geolocation and forensic intelligence (AICTE · Cyber Security Cell · Blockchain & Cybersecurity).</p></div>
+      <div><h1 className="text-4xl font-bold">About ThreatIntel AI</h1><p className="text-muted mt-3">Developed for Smart India Hackathon Problem Statement 26106 — AI-powered email threat detection, geolocation and forensic intelligence (AICTE · Cyber Security Cell · Blockchain & Cybersecurity).</p></div>
       {[['The problem', 'Email remains the leading delivery path for phishing, spoofing and malware. Analysts must jump between header viewers, reputation sites, IP lookups and spreadsheets — losing time and evidence integrity.'],
         ['Our approach', 'ThreatIntel AI brings detection, header forensics, threat intelligence, geolocation, AI explanation and evidence management into one investigation record, with every verdict traceable to evidence.'],
         ['Principles', 'Never fabricate intelligence. Mark unavailable checks clearly. Treat missing evidence as inconclusive, not safe. Present geolocation as approximate. Keep AI explanations separate from verified findings. The evidence ledger is a tamper-evident hash chain — not a decentralised blockchain.']].map(([t, d]) => <div key={t} className="card card-pad"><h3 className="font-bold text-lg mb-1">{t}</h3><p className="text-muted text-sm leading-relaxed">{d}</p></div>)}
@@ -100,7 +107,7 @@ export function Contact() {
   const submit = (e: FormEvent) => { e.preventDefault(); window.location.href = `mailto:team@threatintel.example?subject=${encodeURIComponent('ThreatIntel AI enquiry from ' + f.name)}&body=${encodeURIComponent(f.msg + '\n\nFrom: ' + f.name + ' <' + f.email + '>')}`; toast('info', 'Opening your email app…') }
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 grid md:grid-cols-2 gap-8">
-      <div><h1 className="text-4xl font-extrabold">Get in <span className="gradient-text">touch</span></h1><p className="text-muted mt-3">Questions, feedback or a demo request? Send us a note.</p>
+      <div><h1 className="text-4xl font-bold">Get in touch</h1><p className="text-muted mt-3">Questions, feedback or a demo request? Send us a note.</p>
         <div className="mt-6 space-y-3 text-sm"><p className="flex gap-3 items-center"><Mail size={18} className="text-brand" />team@threatintel.example</p><p className="flex gap-3 items-center"><Github size={18} className="text-brand" />github.com/your-team/threatintel-ai</p></div></div>
       <form onSubmit={submit} className="card card-pad space-y-4">
         <div><label className="label" htmlFor="n">Name</label><input id="n" required className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>

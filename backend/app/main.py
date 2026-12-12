@@ -27,7 +27,9 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_credent
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     resp = await call_next(request)
-    resp.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+    resp.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+                       "Strict-Transport-Security": "max-age=31536000; includeSubDomains", "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+                       "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" if not request.url.path.startswith(("/docs", "/redoc", "/openapi")) else "frame-ancestors 'none'"})
     return resp
 
 

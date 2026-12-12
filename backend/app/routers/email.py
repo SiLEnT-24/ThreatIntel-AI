@@ -1,4 +1,4 @@
-import os
+import os, mailbox, tempfile
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from ..config import settings
 from ..db import get_db
@@ -22,14 +22,47 @@ async def _run(user, raw, parsed, source, lookups, filename=None):
 @router.post("/upload")
 async def upload(file: UploadFile = File(...), lookups: bool = Query(True), user=Depends(current_user)):
     name = (file.filename or "").lower()
-    if not name.endswith((".eml", ".txt")):
-        raise HTTPException(415, "Only .eml (or .txt headers) files are accepted")
+    if not name.endswith((".eml", ".txt", ".mbox")):
+        raise HTTPException(415, "Only .eml, .mbox (or .txt headers) files are accepted")
     raw = await file.read(settings.max_upload_bytes + 1)  # content is parsed in memory, never executed or written to disk
     if len(raw) > settings.max_upload_bytes:
         raise HTTPException(413, f"File exceeds {settings.max_upload_bytes // (1024 * 1024)} MB limit")
     if not raw.strip():
         raise HTTPException(422, "File is empty")
+    if name.endswith(".mbox"):
+        return await _run_mbox(user, raw, lookups, file.filename)
     return await _run(user, raw, ep.parse_email(raw), "upload", lookups, file.filename)
+
+
+def split_mbox(raw: bytes, limit: int) -> list[bytes]:
+    """Split an mbox mailbox into individual RFC-822 messages (parsed in a temp file that is removed immediately; nothing is executed)."""
+    with tempfile.NamedTemporaryFile(suffix=".mbox", delete=False) as t:
+        t.write(raw)
+        path = t.name
+    try:
+        box = mailbox.mbox(path)
+        out = [m.as_bytes() for _, m in zip(range(limit), box)]
+        box.close()
+        return out
+    finally:
+        os.unlink(path)
+
+
+async def _run_mbox(user, raw, lookups, filename):
+    msgs = split_mbox(raw, settings.max_mbox_messages)
+    if not msgs:
+        raise HTTPException(422, "No messages found in the mailbox file")
+    results = []
+    for i, m in enumerate(msgs, 1):
+        p = ep.parse_email(m)
+        if p["has_headers"] or p["has_body"]:
+            results.append(await _run(user, m, p, "mailbox", lookups, f"{filename}#{i}"))
+    if not results:
+        raise HTTPException(422, "Could not read any email content from the mailbox file")
+    first = dict(results[0])
+    first["mailbox"] = {"messages_analysed": len(results), "investigation_ids": [r["investigation_id"] for r in results],
+                        "note": f"Each message became its own investigation (max {settings.max_mbox_messages} per upload); the first is shown."}
+    return first
 
 
 @router.post("/analyze")

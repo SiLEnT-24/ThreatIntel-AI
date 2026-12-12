@@ -37,10 +37,10 @@ def test_expired_token(client):
     assert r.status_code == 401 and "expired" in r.json()["detail"].lower()
 
 
-def test_new_tokens_do_not_expire():
+def test_tokens_expire_by_default():
     token = create_token({"id": "test-user", "role": "user"})
     payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
-    assert "exp" not in payload
+    assert "exp" in payload
 
 
 def test_full_workflow_and_tamper_detection(client):
@@ -73,3 +73,20 @@ def test_url_check_rejects_internal(client):
 def test_unconfigured_services_are_marked_not_faked(client):
     r = client.post("/api/threat/domain-check", json={"value": "example.com"}, headers=hdr(client)).json()
     assert r["results"][0]["status"] == "not_configured" and r["results"][0]["reputation"] == "unknown"
+
+
+def test_account_lockout_and_password_change_invalidates_token(client):
+    from app.security import _fails, _hits
+    _fails.clear(); _hits.clear()
+    h = hdr(client)
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"email": PW["email"], "password": "WrongPass123"}).status_code == 401
+    _hits.clear()
+    assert client.post("/api/auth/login", json={"email": PW["email"], "password": PW["password"]}).status_code == 429
+    _fails.clear(); _hits.clear()
+    old = h
+    r = client.patch("/api/auth/profile", headers=old, json={"current_password": PW["password"], "new_password": "Passw0rdTest"})
+    assert r.status_code == 200 and "token" in r.json()
+    import time; time.sleep(1.2)
+    r2 = client.patch("/api/auth/profile", headers=old, json={"current_password": PW["password"], "new_password": "Passw0rdTest"})
+    assert r2.status_code == 401

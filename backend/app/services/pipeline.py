@@ -1,9 +1,10 @@
 """End-to-end investigation: parse -> forensics -> rules -> IOC lookups -> geolocation -> verdict -> evidence ledger."""
 import asyncio, uuid
 from datetime import datetime, timezone
-from . import email_parser as ep, forensics as fo, detector as de, iocs as io_, evidence as ev
+from . import email_parser as ep, forensics as fo, detector as de, iocs as io_, evidence as ev, ml
 from .intel import intel
 from .geo import geolocate
+from . import chain_anchor
 from .net import now_iso
 
 LIMITS = {"url": 8, "domain": 8, "ip": 5, "hash": 5}
@@ -17,6 +18,8 @@ async def investigate(db, user: dict, raw: bytes, parsed: dict, source: str, loo
     inv_id, started = new_id(), now_iso()
     fx = fo.analyze_headers(parsed)
     findings = de.run_rules(parsed, fx)
+    ml_pred = ml.predict(parsed["subject"], parsed["body"]) if parsed["body"] else {"rf": {"status": "skipped"}, "distilbert": {"status": "skipped"}, "ml_score": None}
+    findings += ml.ml_findings(ml_pred)
     indicators = io_.extract_iocs(parsed, fx)
 
     # pick lookups under per-type limits (protect free-tier quotas)
@@ -50,7 +53,7 @@ async def investigate(db, user: dict, raw: bytes, parsed: dict, source: str, loo
         "email": {"from": parsed["from"], "sender": parsed["sender"], "reply_to": parsed["reply_to"], "return_path": parsed["return_path"], "to": parsed["to"],
                   "subject": parsed["subject"], "date": parsed["date"], "message_id": parsed["message_id"], "body_excerpt": parsed["body"][:4000],
                   "urls": parsed["urls"], "attachments": parsed["attachments"], "anchors": parsed["anchors"][:20], "headers": parsed["headers"][:80], "had_headers": parsed["has_headers"]},
-        "forensics": fx, "detection": detection, "geo": geo,
+        "forensics": fx, "detection": detection, "ml": ml_pred, "geo": geo,
         "ioc_counts": {t: sum(1 for i in indicators if i["type"] == t) for t in ("ip", "domain", "url", "hash", "email")},
         "evidence": {"sha256": ev.sha256_bytes(raw), "size": len(raw), "filename": (filename or "pasted-content")[:120]},
     }
@@ -76,6 +79,12 @@ async def investigate(db, user: dict, raw: bytes, parsed: dict, source: str, loo
     for n, (t, sha, meta) in enumerate(chain, 1):
         e = ev.make_event(inv_id, n, t, sha, meta, user["email"], prev)
         await db.evidence.insert_one(dict(e)); prev = e["event_hash"]
+    last_hash = prev
+    anchor = await chain_anchor.anchor(inv_id, last_hash)
+    if anchor["status"] == "anchored":
+        await append_event(db, inv_id, "BLOCKCHAIN_ANCHORED", last_hash, {"tx": anchor["tx_hash"], "network": anchor["network"]}, user["email"])
+    investigation["evidence"]["anchor"] = anchor
+    await db.investigations.update_one({"investigation_id": inv_id}, {"$set": {"evidence.anchor": anchor}})
     investigation["indicators"] = ind_docs
     return investigation
 
