@@ -25,6 +25,7 @@ class Settings:
     vt_rpm = int(os.getenv("VT_REQUESTS_PER_MINUTE", "4"))
     abuse_key = os.getenv("ABUSEIPDB_API_KEY", "")
     gsb_key = os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "")
+    alchemy_key = os.getenv("ALCHEMY_API_KEY", "")
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     max_upload_bytes = int(float(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024)

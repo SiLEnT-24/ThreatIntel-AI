@@ -16,14 +16,17 @@ async function parse(res: Response) {
   throw new ApiError(msg, res.status)
 }
 
-export async function api<T = any>(path: string, o: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = any>(path: string, o: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string, string> = {}
   const t = getToken(); if (t) headers.Authorization = `Bearer ${t}`
   if (o.body !== undefined) headers['Content-Type'] = 'application/json'
   let res: Response
   try {
-    res = await fetch(BASE + path, { method: o.method || (o.body !== undefined || o.form ? 'POST' : 'GET'), headers, body: o.form ?? (o.body !== undefined ? JSON.stringify(o.body) : undefined) })
-  } catch { throw new ApiError('Cannot reach the server. Check your connection or that the backend is running.', 0) }
+    res = await fetch(BASE + path, { method: o.method || (o.body !== undefined || o.form ? 'POST' : 'GET'), headers, body: o.form ?? (o.body !== undefined ? JSON.stringify(o.body) : undefined), signal: o.signal })
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') throw e
+    throw new ApiError('Cannot reach the server. Check your connection or that the backend is running.', 0)
+  }
   return (await parse(res)).json()
 }
 

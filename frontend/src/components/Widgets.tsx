@@ -78,20 +78,33 @@ export function IocTable({ items }: { items: any[] }) {
   )
 }
 
-export function GeoMap({ points, height = 380 }: { points: any[]; height?: number }) {
+export function GeoMap({ points, height = 380, focusPoint }: { points: any[]; height?: number; focusPoint?: any }) {
   const el = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!el.current) return
-    const map = L.map(el.current, { scrollWheelZoom: false, worldCopyJump: true }).setView([20, 10], 2)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }).addTo(map)
-    const ok = points.filter((p) => p.status === 'ok' && p.lat != null)
+    const map = L.map(el.current, { scrollWheelZoom: false, worldCopyJump: true, preferCanvas: true }).setView([20, 10], 2)
+    const selected = focusPoint?.status === 'ok' && focusPoint.lat != null && focusPoint.lon != null ? focusPoint : null
+    const visible = selected ? [...points.filter((p) => p.ip !== selected.ip), selected] : points
+    const ok = visible.filter((p) => p.status === 'ok' && p.lat != null && p.lon != null)
     const col = (p: any) => (p.reputation?.reputation === 'malicious' ? '#C6473F' : p.reputation?.reputation === 'suspicious' ? '#D1980B' : '#5A8CBD')
-    ok.forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 9, color: col(p), fillColor: col(p), fillOpacity: 0.55, weight: 2 }).addTo(map)
-      .bindPopup(`<b>${p.ip}</b><br/>${[p.city, p.region, p.country].filter(Boolean).join(', ')}<br/>${p.isp || ''}<br/><i>Approximate location</i>`))
-    if (ok.length) map.fitBounds(L.latLngBounds(ok.map((p) => [p.lat, p.lon] as [number, number])), { padding: [40, 40], maxZoom: 6 })
+    ok.forEach((p) => {
+      const focused = selected?.ip === p.ip
+      const marker = L.circleMarker([p.lat, p.lon], { radius: focused ? 12 : 9, color: focused ? '#fff' : col(p), fillColor: col(p), fillOpacity: focused ? 0.9 : 0.55, weight: focused ? 4 : 2 }).addTo(map)
+        .bindPopup(`<b>${p.ip}</b><br/>${[p.city, p.region, p.country].filter(Boolean).join(', ')}<br/>${p.isp || ''}<br/><i>Approximate location</i>`)
+      if (focused) marker.openPopup()
+    })
+    if (selected) map.setView([selected.lat, selected.lon], 6)
+    else if (ok.length) map.fitBounds(L.latLngBounds(ok.map((p) => [p.lat, p.lon] as [number, number])), { padding: [40, 40], maxZoom: 6 })
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community',
+      maxZoom: 19,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 2,
+    }).addTo(map)
     const t = setTimeout(() => map.invalidateSize(), 200)
     return () => { clearTimeout(t); map.remove() }
-  }, [points])
+  }, [points, focusPoint])
   return <div ref={el} style={{ height }} className="w-full border border-line" role="region" aria-label="Map of approximate IP locations" />
 }
 

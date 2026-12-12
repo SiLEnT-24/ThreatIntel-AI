@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, FormEvent } from 'react'
+import { Component, Fragment, useState, useEffect, useRef, useMemo, FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, Bot, Send, Paperclip, UploadCloud, FileDown, Sun, Moon, KeyRound, Sparkles, ShieldCheck, Info } from 'lucide-react'
 import { api, download } from '../lib/api'
@@ -18,13 +18,107 @@ function WithInvestigation({ title, sub, children }: { title: string; sub: strin
 
 export const Forensics = () => <WithInvestigation title="Email Forensics" sub="Delivery path, authentication results, header anomalies and timeline.">{(inv) => <ForensicsView inv={inv} />}</WithInvestigation>
 
+type NftOpenSeaMetadata = {
+  floorPrice?: number | null
+  collectionName?: string | null
+  safelistRequestStatus?: string | null
+  imageUrl?: string | null
+  description?: string | null
+  externalUrl?: string | null
+  twitterUsername?: string | null
+  discordUrl?: string | null
+  bannerImageUrl?: string | null
+  lastIngestedAt?: string | null
+}
+
+type NftContractMetadata = {
+  address?: string | null
+  name?: string | null
+  symbol?: string | null
+  totalSupply?: string | null
+  tokenType?: string | null
+  contractDeployer?: string | null
+  deployedBlockNumber?: number | null
+  openseaMetadata?: NftOpenSeaMetadata | null
+}
+
+function NftContractLookup() {
+  const [address, setAddress] = useState('')
+  const [metadata, setMetadata] = useState<NftContractMetadata | null>(null)
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+
+  const lookup = async (e: FormEvent) => {
+    e.preventDefault()
+    setMetadata(null)
+    setBusy(true)
+    try {
+      const path = `/api/threat/nft-contract-metadata?contract_address=${encodeURIComponent(address.trim())}`
+      setMetadata(await api<NftContractMetadata>(path))
+    } catch (error: any) {
+      toast('err', error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const marketplace = metadata?.openseaMetadata
+  const fields: [string, string | number | null | undefined][] = metadata ? [
+    ['Contract address', metadata.address || address],
+    ['Token name', metadata.name],
+    ['Symbol', metadata.symbol],
+    ['Token standard', metadata.tokenType],
+    ['Total supply', metadata.totalSupply],
+    ['Contract deployer', metadata.contractDeployer],
+    ['Deployed block', metadata.deployedBlockNumber],
+    ['Collection name', marketplace?.collectionName],
+    ['Floor price', marketplace?.floorPrice],
+    ['Safelist status', marketplace?.safelistRequestStatus],
+    ['Image URL', marketplace?.imageUrl],
+    ['Banner image URL', marketplace?.bannerImageUrl],
+    ['External URL', marketplace?.externalUrl],
+    ['Twitter username', marketplace?.twitterUsername],
+    ['Discord URL', marketplace?.discordUrl],
+    ['Last ingested', marketplace?.lastIngestedAt],
+  ] : []
+
+  return (
+    <div className="grid lg:grid-cols-[420px_1fr] gap-4 items-start">
+      <form onSubmit={lookup} className="card card-pad space-y-4">
+        <div>
+          <label className="label" htmlFor="nft-contract-address">Ethereum contract address</label>
+          <input id="nft-contract-address" className="input font-mono text-xs" placeholder="0x..." value={address} onChange={(e) => setAddress(e.target.value)} minLength={42} maxLength={42} pattern="0x[a-fA-F0-9]{40}" autoComplete="off" spellCheck={false} required />
+        </div>
+        <button className="btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Get contract metadata</button>
+        <p className="text-xs text-muted">Ethereum mainnet collection metadata from Alchemy. This lookup does not assess contract security.</p>
+      </form>
+      <div className="card card-pad min-h-40">
+        {!metadata ? <Empty title="Contract metadata appears here" /> : <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold">{marketplace?.collectionName || metadata.name || 'NFT contract'}</h2>
+            {marketplace?.description && <p className="text-sm text-muted mt-1 whitespace-pre-wrap">{marketplace.description}</p>}
+          </div>
+          <dl className="grid sm:grid-cols-2 gap-3">
+            {fields.filter(([, value]) => value !== undefined && value !== null && value !== '').map(([label, value]) => (
+              <div key={label} className="min-w-0 rounded-lg border border-line p-3">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="text-sm mt-1 break-all">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>}
+      </div>
+    </div>
+  )
+}
+
 export function Intel() {
   const [type, setType] = useState('url'); const [val, setVal] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<any>(null); const toast = useToast()
   const [tab, setTab] = useState('lookup'); const [id, setId] = useState(''); const { data: inv } = useLoad(() => (id ? api(`/api/investigations/${id}`) : Promise.resolve(null)), [id])
   const go = async (e: FormEvent) => { e.preventDefault(); setBusy(true); setRes(null); try { setRes(await api(`/api/threat/${type}-check`, { body: { value: val } })) } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
   return (
     <div><PageHeader title="Threat Intelligence" sub="Check indicators against VirusTotal, AbuseIPDB and Google Safe Browsing. Unavailable sources are labelled — never guessed." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'lookup', label: 'Indicator lookup' }, { id: 'case', label: 'Investigation IOCs' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'lookup', label: 'Indicator lookup' }, { id: 'nft', label: 'NFT contract' }, { id: 'case', label: 'Investigation IOCs' }]} />
       {tab === 'lookup' ? <div className="grid lg:grid-cols-[420px_1fr] gap-4 items-start">
         <form onSubmit={go} className="card card-pad space-y-4"><div><label className="label">Indicator type</label><div className="grid grid-cols-4 gap-1.5">{['url', 'domain', 'ip', 'hash'].map((t) => <button type="button" key={t} onClick={() => setType(t)} className={`min-h-[44px] rounded-xl text-sm font-semibold capitalize border ${type === t ? 'bg-brand text-white border-brand' : 'border-line text-muted'}`}>{t}</button>)}</div></div>
           <div><label className="label" htmlFor="iv">Value</label><input id="iv" required className="input font-mono text-xs" placeholder={{ url: 'https://example.com/login', domain: 'example.com', ip: '8.8.8.8', hash: 'SHA-256 / SHA-1 / MD5' }[type]} value={val} onChange={(e) => setVal(e.target.value)} /></div>
@@ -35,30 +129,79 @@ export function Intel() {
           {res.results.map((r: any, i: number) => <div key={i} className="rounded-xl border border-line p-4"><div className="flex justify-between gap-2 mb-1"><b>{r.source}</b>{r.status === 'ok' ? <Badge tone={repTone(r.reputation)}>{r.reputation}</Badge> : <Badge tone="warn">{r.status.replace('_', ' ')}</Badge>}</div>
             <p className="text-sm text-muted">{r.details?.summary || r.message}</p>{r.details?.flagging_engines?.length > 0 && <p className="text-xs mt-1">Engines: {r.details.flagging_engines.join(', ')}</p>}<p className="text-[11px] text-muted mt-2">Checked {fmt(r.checked_at)}{r.details?.cached && ' · cached'}</p></div>)}
           {res.geo && res.geo.status === 'ok' && <div className="rounded-xl border border-line p-4 text-sm"><b>Approximate location:</b> {[res.geo.city, res.geo.region, res.geo.country].filter(Boolean).join(', ')} · {res.geo.isp}<p className="text-[11px] text-muted mt-1">{res.geo.note}</p></div>}</div>}</div></div>
-        : <div className="space-y-4"><InvestigationPicker value={id} onChange={setId} />{inv ? <IocTable items={inv.indicators} /> : <Skeleton className="h-60" />}</div>}
+        : tab === 'case' ? <div className="space-y-4"><InvestigationPicker value={id} onChange={setId} />{inv ? <IocTable items={inv.indicators} /> : <Skeleton className="h-60" />}</div>
+          : <NftContractLookup />}
     </div>
   )
 }
 
 export function Geo() {
   const { data, loading } = useLoad(() => api('/api/geo/overview')); const [ip, setIp] = useState(''); const [one, setOne] = useState<any>(null); const toast = useToast(); const [busy, setBusy] = useState(false)
-  const look = async (e: FormEvent) => { e.preventDefault(); setBusy(true); try { setOne(await api(`/api/geolocation/${encodeURIComponent(ip.trim())}`)) } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
-  const pts = (data?.points || []).filter((p: any) => p.classification === 'public' || p.status !== 'not_applicable')
+  const mapRef = useRef<HTMLDivElement>(null)
+  const look = async (e: FormEvent) => { e.preventDefault(); setOne(null); setBusy(true); try { setOne(await api(`/api/geolocation/${encodeURIComponent(ip.trim())}`)) } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
+  const pts = useMemo(() => (data?.points || []).filter((p: any) => p.classification === 'public' || p.status !== 'not_applicable'), [data?.points])
+  useEffect(() => { if (one?.status === 'ok' && one.lat != null && one.lon != null) mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [one])
   return (
     <div><PageHeader title="IP Geolocation" sub="Approximate locations of IPs found across your investigations. Private and reserved addresses are never geolocated." />
       <div className="card card-pad mb-4 flex gap-2 items-start rounded-2xl"><Info size={18} className="text-brand shrink-0 mt-0.5" /><p className="text-sm text-muted">Geolocation reflects where an IP address is registered or routed. It is <b className="text-ink">approximate</b> and must never be treated as an attacker’s physical location or identity.</p></div>
-      {loading ? <Skeleton className="h-96" /> : <><GeoMap points={pts} height={420} /><div className="mt-5"><IpCards points={data.points} /></div></>}
+      <div ref={mapRef}>{loading ? <Skeleton className="h-96" /> : <GeoMap points={pts} focusPoint={one} height={420} />}</div>
+      {!loading && <div className="mt-5"><IpCards points={data.points} /></div>}
       <form onSubmit={look} className="card card-pad mt-5"><h3 className="font-bold mb-3">Look up a single IP</h3><div className="flex flex-col sm:flex-row gap-2"><input className="input font-mono" placeholder="e.g. 8.8.8.8" value={ip} onChange={(e) => setIp(e.target.value)} required /><button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Locate</button></div>
         {one && <div className="mt-4"><IpCards points={[one]} /></div>}</form>
     </div>
   )
 }
 
+type AssistantMessage =
+  | { role: 'user'; text: string }
+  | { role: 'assistant'; answer: string; source: string; disclaimer: string }
+  | { role: 'error'; answer: string }
+
+class AssistantErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string; retryKey: number }> {
+  state = { hasError: false, error: '', retryKey: 0 }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error: error.message }
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Assistant failed to render', error)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <div className="card card-pad" role="alert"><h2 className="font-bold">Assistant could not be displayed</h2><p className="text-sm text-muted mt-1">Share this error message so the cause can be fixed:</p><pre className="mt-3 whitespace-pre-wrap break-words rounded-md border border-line bg-bg/60 p-3 text-xs">{this.state.error || 'Unknown rendering error'}</pre><button className="btn-ghost mt-4" onClick={() => this.setState((state) => ({ hasError: false, error: '', retryKey: state.retryKey + 1 }))}>Try again</button></div>
+    }
+    return <Fragment key={this.state.retryKey}>{this.props.children}</Fragment>
+  }
+}
+
 export function Assistant() {
+  return <AssistantErrorBoundary><AssistantChat /></AssistantErrorBoundary>
+}
+
+function AssistantChat() {
   const [id, setId] = useState(''); const { data: inv } = useLoad(() => (id ? api(`/api/investigations/${id}`) : Promise.resolve(null)), [id])
-  const [msgs, setMsgs] = useState<any[]>([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const end = useRef<HTMLDivElement>(null); const toast = useToast()
+  const [msgs, setMsgs] = useState<AssistantMessage[]>([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const end = useRef<HTMLDivElement>(null); const toast = useToast()
   useEffect(() => setMsgs([]), [id]); useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [msgs, busy])
-  const ask = async (text: string) => { if (!id || !text.trim()) return; setMsgs((m) => [...m, { role: 'user', text }]); setQ(''); setBusy(true); try { const r = await api('/api/ai/investigate', { body: { investigation_id: id, question: text } }); setMsgs((m) => [...m, { role: 'ai', ...r }]) } catch (e: any) { toast('err', e.message) } finally { setBusy(false) } }
+  const ask = async (text: string) => {
+    if (!id || !text.trim()) return
+    setMsgs((m) => [...m, { role: 'user', text }]); setQ(''); setBusy(true)
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 20_000)
+    try {
+      const r = await api<unknown>('/api/ai/investigate', { body: { investigation_id: id, question: text }, signal: controller.signal })
+      if (!r || typeof r !== 'object') throw new Error('The assistant returned an invalid response.')
+      const response = r as Record<string, unknown>
+      if (typeof response.answer !== 'string') throw new Error('The assistant returned an invalid response.')
+      const message: AssistantMessage = { role: 'assistant', answer: response.answer, source: typeof response.source === 'string' ? response.source : 'unknown', disclaimer: typeof response.disclaimer === 'string' ? response.disclaimer : '' }
+      setMsgs((m) => [...m, message])
+    } catch (e) {
+      const message = e instanceof Error && e.name === 'AbortError' ? 'The assistant request timed out. Check that the backend is responding and try again.' : e instanceof Error ? e.message : 'Assistant request failed. Please try again.'
+      setMsgs((m) => [...m, { role: 'error', answer: message }])
+      toast('err', message)
+    } finally { window.clearTimeout(timeout); setBusy(false) }
+  }
   const PROMPTS = ['Why is this email classified this way?', 'Explain the SPF, DKIM and DMARC results', 'Summarise the forensic evidence', 'Interpret the URL and IP reputation findings', 'What mitigation steps do you recommend?']
   return (
     <div><PageHeader title="AI Investigation Assistant" sub="Gemini explains your real findings. It cannot invent evidence — verified findings are always shown alongside."><InvestigationPicker value={id} onChange={setId} /></PageHeader>
@@ -71,7 +214,8 @@ export function Assistant() {
           <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[60vh]">
             {msgs.length === 0 && <div><p className="text-sm text-muted mb-3">Ask a question or pick a suggestion:</p><div className="flex flex-wrap gap-2">{PROMPTS.map((p) => <button key={p} className="btn-ghost !min-h-[40px] !text-xs" onClick={() => ask(p)}>{p}</button>)}<button className="btn-primary !min-h-[40px] !text-xs" onClick={() => ask('Write a concise investigation summary for a security analyst.')}>Generate investigation summary</button></div></div>}
             {msgs.map((m, i) => m.role === 'user' ? <div key={i} className="ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-brand text-white px-4 py-2.5 text-sm w-fit">{m.text}</div> :
-              <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div><p className="text-[11px] text-muted mt-1.5 flex items-center gap-1.5"><Badge tone={m.source === 'gemini' ? 'accent' : 'warn'}>{m.source}</Badge>{m.disclaimer}</p></div>)}
+              m.role === 'error' ? <div key={i} className="max-w-[95%] rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad" role="alert">{m.answer}</div> :
+                <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div><p className="text-[11px] text-muted mt-1.5 flex items-center gap-1.5"><Badge tone={m.source === 'gemini' ? 'accent' : 'warn'}>{m.source}</Badge>{m.disclaimer}</p></div>)}
             {busy && <div className="flex items-center gap-2 text-sm text-muted"><Spinner size={16} />Analysing findings…</div>}<div ref={end} /></div>
           <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" placeholder="Ask about this investigation…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
     </div>

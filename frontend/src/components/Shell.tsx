@@ -46,7 +46,7 @@ function NavList({ onNav }: { onNav: () => void }) {
 
 export function AppShell() {
   const { user, loading, logout } = useAuth(); const [open, setOpen] = useState(false); const loc = useLocation()
-  useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [loc.pathname])
+  useEffect(() => { setOpen(false) }, [loc.pathname])
   if (loading) return <div className="min-h-screen grid place-items-center"><Spinner size={28} /></div>
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   const side = (

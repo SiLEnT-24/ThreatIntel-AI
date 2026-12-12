@@ -8,7 +8,7 @@ import { AdminDashboard, UsersPage, AuditPage, HealthPage } from './pages/admin/
 
 function ScrollToHash() {
   const { hash, pathname } = useLocation()
-  useEffect(() => { if (hash) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 60); else window.scrollTo(0, 0) }, [hash, pathname])
+  useEffect(() => { if (hash) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 60); else window.scrollTo({ top: 0, behavior: 'smooth' }) }, [hash, pathname])
   return null
 }
 const A = ({ children }: { children: JSX.Element }) => <AdminOnly>{children}</AdminOnly>

@@ -1,3 +1,5 @@
+import re
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from ..config import settings
 from ..schemas import ValueIn
@@ -55,6 +57,41 @@ async def hash_check(body: ValueIn, user=Depends(current_user)):
         raise _bad(e)
     await audit(user["id"], "hash_check", detail=h)
     return {"indicator": h, "type": "hash", "results": await intel.check("hash", h)}
+
+
+@router.get("/api/threat/nft-contract-metadata")
+async def nft_contract_metadata(contract_address: str, user=Depends(current_user)):
+    address = contract_address.strip()
+    if not re.fullmatch(r"0x[a-fA-F0-9]{40}", address):
+        raise HTTPException(422, "Invalid Ethereum contract address")
+    if not settings.alchemy_key:
+        raise HTTPException(503, "NFT contract lookup is not configured. Set ALCHEMY_API_KEY on the backend.")
+
+    url = f"https://eth-mainnet.g.alchemy.com/nft/v3/{settings.alchemy_key}/getContractMetadata"
+    try:
+        async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
+            response = await client.get(url, params={"contractAddress": address})
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Alchemy NFT metadata lookup timed out.")
+    except httpx.RequestError:
+        raise HTTPException(502, "Could not reach the Alchemy NFT API.")
+
+    if response.status_code == 404:
+        raise HTTPException(404, "Alchemy returned no NFT contract metadata.")
+    if response.status_code == 429:
+        raise HTTPException(503, "Alchemy rate limit reached. Try again shortly.")
+    if response.status_code != 200:
+        raise HTTPException(502, f"Alchemy returned HTTP {response.status_code}.")
+
+    try:
+        metadata = response.json()
+    except ValueError:
+        raise HTTPException(502, "Alchemy returned invalid JSON.")
+    if not isinstance(metadata, dict) or not metadata.get("address"):
+        raise HTTPException(502, "Alchemy returned an unexpected metadata response.")
+
+    await audit(user["id"], "nft_contract_metadata_lookup", detail=address)
+    return metadata
 
 
 @router.post("/api/attachment/analyze")

@@ -43,6 +43,11 @@ for r in (auth.router, email.router, threat.router, cases.router, dashboard.rout
     app.include_router(r)
 
 
+@app.get("/", include_in_schema=False)
+async def root():
+    return {"service": settings.app_name, "status": "ok", "docs": "/docs", "health": "/api/health"}
+
+
 @app.get("/api/health")
 async def root_health():
     return {"status": "ok", "service": settings.app_name}

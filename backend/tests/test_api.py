@@ -1,6 +1,6 @@
 """Integration tests: FastAPI + in-memory Mongo. Requires `pip install -r requirements-dev.txt`."""
 import os
-os.environ.update(USE_MOCK_DB="true", JWT_SECRET="test-secret-test-secret-test-secret", VIRUSTOTAL_API_KEY="", ABUSEIPDB_API_KEY="", GOOGLE_SAFE_BROWSING_API_KEY="", GEMINI_API_KEY="")
+os.environ.update(USE_MOCK_DB="true", JWT_SECRET="test-secret-test-secret-test-secret", VIRUSTOTAL_API_KEY="", ABUSEIPDB_API_KEY="", GOOGLE_SAFE_BROWSING_API_KEY="", GEMINI_API_KEY="", ALCHEMY_API_KEY="", CHAIN_RPC_URL="", CHAIN_CONTRACT_ADDRESS="", CHAIN_PRIVATE_KEY="")
 import jwt, pytest
 from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
@@ -21,6 +21,13 @@ def hdr(c):
     if r.status_code != 200:
         r = c.post("/api/auth/register", json=PW)
     return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+def test_root_provides_api_links(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json()["docs"] == "/docs"
+    assert response.json()["health"] == "/api/health"
 
 
 def test_invalid_login(client):
@@ -73,6 +80,81 @@ def test_url_check_rejects_internal(client):
 def test_unconfigured_services_are_marked_not_faked(client):
     r = client.post("/api/threat/domain-check", json={"value": "example.com"}, headers=hdr(client)).json()
     assert r["results"][0]["status"] == "not_configured" and r["results"][0]["reputation"] == "unknown"
+
+
+def test_nft_contract_metadata_lookup(client, monkeypatch):
+    from app.config import settings
+    from app.routers import threat
+
+    address = "0x" + "a" * 40
+    metadata = {"address": address, "name": "Test Collection", "tokenType": "ERC721"}
+    calls = []
+
+    class MockResponse:
+        status_code = 200
+
+        def json(self):
+            return metadata
+
+    class MockAsyncClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def get(self, url, params):
+            calls.append((url, params))
+            return MockResponse()
+
+    auth_headers = hdr(client)
+    monkeypatch.setattr(settings, "alchemy_key", "")
+    missing_key = client.get(f"/api/threat/nft-contract-metadata?contract_address={address}", headers=auth_headers)
+    assert missing_key.status_code == 503
+
+    monkeypatch.setattr(settings, "alchemy_key", "test-alchemy-key")
+    monkeypatch.setattr(threat.httpx, "AsyncClient", MockAsyncClient)
+    response = client.get(f"/api/threat/nft-contract-metadata?contract_address={address}", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json() == metadata
+    assert calls == [
+        (
+            "https://eth-mainnet.g.alchemy.com/nft/v3/test-alchemy-key/getContractMetadata",
+            {"contractAddress": address},
+        )
+    ]
+
+
+def test_nft_contract_metadata_rejects_invalid_address(client):
+    response = client.get(
+        "/api/threat/nft-contract-metadata?contract_address=not-an-address",
+        headers=hdr(client),
+    )
+    assert response.status_code == 422
+
+
+def test_ai_assistant_returns_rule_based_answer(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_key", "")
+    headers = hdr(client)
+    investigation = client.post(
+        "/api/email/samples/01_phishing_spoofed_paypal.eml?lookups=false",
+        headers=headers,
+    ).json()
+    response = client.post(
+        "/api/ai/investigate",
+        headers=headers,
+        json={"investigation_id": investigation["investigation_id"], "question": "Why was this flagged?"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "rule-based"
+    assert response.json()["answer"].startswith("Verdict:")
 
 
 def test_account_lockout_and_password_change_invalidates_token(client):

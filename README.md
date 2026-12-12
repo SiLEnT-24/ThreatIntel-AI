@@ -48,6 +48,7 @@ No MongoDB handy? Set `USE_MOCK_DB=true` and `pip install -r requirements-dev.tx
 | VirusTotal | `VIRUSTOTAL_API_KEY` | URL/domain/hash checks marked **not configured** |
 | AbuseIPDB | `ABUSEIPDB_API_KEY` | IP reputation marked **not configured** |
 | Google Safe Browsing | `GOOGLE_SAFE_BROWSING_API_KEY` | URL threat match marked **not configured** |
+| Alchemy NFT API | `ALCHEMY_API_KEY` | NFT contract metadata lookup unavailable |
 | Gemini | `GEMINI_API_KEY` | Deterministic, clearly-labelled explanation from verified findings |
 | IP-API | none | — |
 
@@ -87,7 +88,7 @@ Covers: normal, phishing, spoofed, suspicious URL/domain/IP, private IP, suspici
 
 ## API summary
 Auth `POST /api/auth/register|login`, `GET|PATCH /api/auth/profile` · Email `POST /api/email/analyze|upload|header-analysis`, `GET/POST /api/email/samples` ·
-Threat `POST /api/threat/url-check|ip-check|domain-check|hash-check`, `POST /api/attachment/analyze`, `GET /api/geolocation/{ip}` ·
+Threat `POST /api/threat/url-check|ip-check|domain-check|hash-check`, `GET /api/threat/nft-contract-metadata?contract_address=0x...`, `POST /api/attachment/analyze`, `GET /api/geolocation/{ip}` ·
 AI `POST /api/ai/investigate` · Cases `GET /api/investigations`, `GET|DELETE /api/investigations/{id}`, `PATCH .../status`, `POST .../notes` ·
 Evidence `GET /api/evidence/{id}`, `POST /api/evidence/verify` · Reports `GET /api/reports/{id}/pdf` · `GET /api/dashboard/stats` · Admin `/api/admin/users|audit-logs|health`.
 Interactive docs at `/docs`.

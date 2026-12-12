@@ -42,7 +42,7 @@ async def investigate(ctx: dict, question: str) -> dict:
         return {"source": "rule-based", "answer": rule_based_answer(ctx, q), "disclaimer": "Gemini is not configured; this is a deterministic explanation built from the verified findings."}
     prompt = f"{SYSTEM}\n\nVERIFIED FINDINGS (JSON):\n{ctx}\n\nANALYST QUESTION: {q}"
     try:
-        async with httpx.AsyncClient(timeout=25) as c:
+        async with httpx.AsyncClient(timeout=12) as c:
             r = await c.post(f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent",
                              headers={"x-goog-api-key": settings.gemini_key}, json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900}})
         if r.status_code == 200:
