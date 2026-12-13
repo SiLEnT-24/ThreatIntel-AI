@@ -1,10 +1,10 @@
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from .config import settings
-from .db import init_db
+from .db import get_db, init_db
 from .routers import auth, email, threat, cases, dashboard
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -51,3 +51,13 @@ async def root():
 @app.get("/api/health")
 async def root_health():
     return {"status": "ok", "service": settings.app_name}
+
+
+@app.get("/api/contact/recipient")
+async def contact_recipient():
+    if settings.admin_email:
+        return {"email": settings.admin_email}
+    admin = await get_db().users.find_one({"role": "admin"}, {"_id": 0, "email": 1})
+    if not admin or not admin.get("email"):
+        raise HTTPException(503, "Contact email is not configured")
+    return {"email": admin["email"]}

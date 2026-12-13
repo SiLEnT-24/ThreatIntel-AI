@@ -46,6 +46,18 @@ class AIIn(BaseModel):
     question: str = Field(default="", max_length=1000)
 
 
+class AIChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("question")
+    @classmethod
+    def question_not_blank(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Question cannot be blank")
+        return value
+
+
 class StatusIn(BaseModel):
     status: Status
 

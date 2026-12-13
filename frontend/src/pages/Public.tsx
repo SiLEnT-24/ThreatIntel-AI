@@ -1,7 +1,8 @@
-import { useState, FormEvent, ReactNode } from 'react'
+import { useEffect, useState, FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useLocation, Navigate, Outlet } from 'react-router-dom'
 import { Menu, X, ShieldCheck, MailSearch, Network, ShieldAlert, Globe2, Bot, Paperclip, Database, FileText, ArrowRight, Lock, Eye, ServerCog, Fingerprint, Mail, Github, CheckCircle2, Layers, Zap } from 'lucide-react'
 import { Logo, ThemeButton } from '../components/Shell'
+import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Spinner, useToast } from '../lib/ui'
 
@@ -61,10 +62,10 @@ function Illustration() {
 
 const FEATURES = [[MailSearch, 'Email threat detection', 'Upload .eml, paste content or submit headers. Explainable rules score phishing, spoofing and malware risk from 0–100.'], [Network, 'Header forensics', 'Visual delivery path, SPF/DKIM/DMARC results, header anomalies and a forensic timeline.'],
   [ShieldAlert, 'Threat intelligence', 'IOC extraction and correlation with VirusTotal, AbuseIPDB and Google Safe Browsing — with caching and graceful failure.'], [Globe2, 'IP geolocation', 'Approximate IP locations on an interactive map. Private ranges are never looked up.'],
-  [Bot, 'AI investigation assistant', 'Gemini explains the real findings in plain language — clearly separated from verified evidence.'], [Paperclip, 'Attachment analysis', 'Hashes, MIME/extension mismatch and hash reputation — files are never executed or uploaded.'],
+  [Bot, 'AI investigation assistant', 'Ask general cybersecurity questions or get explanations grounded in an investigation’s verified findings.'], [Paperclip, 'Attachment analysis', 'Hashes, MIME/extension mismatch and hash reputation — files are never executed or uploaded.'],
   [Database, 'Evidence ledger', 'SHA-256 hashing and a tamper-evident hash chain with one-click integrity verification.'], [FileText, 'Forensic PDF reports', 'Professional downloadable reports generated from real investigation data.']] as const
 const STEPS = [['Submit', 'Upload an .eml, paste content or headers.'], ['Analyse', 'Parse, run phishing and spoofing rules, read SPF/DKIM/DMARC.'], ['Correlate', 'Extract IOCs and check reputation services and geolocation.'], ['Explain', 'AI summarises verified findings with recommended actions.'], ['Preserve', 'Evidence is hashed, chained and exported as a PDF report.']]
-const TECH = ['React + Vite', 'TypeScript', 'Tailwind CSS', 'Recharts', 'Leaflet + OSM', 'FastAPI', 'Pydantic', 'MongoDB', 'Google Gemini', 'VirusTotal', 'AbuseIPDB', 'Safe Browsing', 'IP-API', 'JWT + bcrypt', 'ReportLab']
+const TECH = ['React + Vite', 'TypeScript', 'Tailwind CSS', 'Recharts', 'Leaflet + OSM', 'FastAPI', 'Pydantic', 'MongoDB', 'OpenRouter', 'VirusTotal', 'AbuseIPDB', 'Safe Browsing', 'IP-API', 'JWT + bcrypt', 'ReportLab']
 
 export function Home() {
   return (
@@ -103,17 +104,24 @@ export function About() {
 }
 
 export function Contact() {
-  const [f, setF] = useState({ name: '', email: '', msg: '' }); const toast = useToast()
-  const submit = (e: FormEvent) => { e.preventDefault(); window.location.href = `mailto:team@threatintel.example?subject=${encodeURIComponent('ThreatIntel AI enquiry from ' + f.name)}&body=${encodeURIComponent(f.msg + '\n\nFrom: ' + f.name + ' <' + f.email + '>')}`; toast('info', 'Opening your email app…') }
+  const [f, setF] = useState({ name: '', email: '', msg: '' }); const [recipient, setRecipient] = useState(''); const [recipientError, setRecipientError] = useState(''); const toast = useToast()
+  useEffect(() => { api<{ email: string }>('/api/contact/recipient').then((r) => setRecipient(r.email)).catch((e: Error) => setRecipientError(e.message)) }, [])
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!recipient) { setRecipientError('The contact email is unavailable. Please try again later.'); return }
+    window.location.href = `mailto:${recipient}?subject=${encodeURIComponent('ThreatIntel AI enquiry from ' + f.name)}&body=${encodeURIComponent(f.msg + '\n\nFrom: ' + f.name + ' <' + f.email + '>')}`
+    toast('info', 'Opening your email app…')
+  }
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 grid md:grid-cols-2 gap-8">
       <div><h1 className="text-4xl font-bold">Get in touch</h1><p className="text-muted mt-3">Questions, feedback or a demo request? Send us a note.</p>
-        <div className="mt-6 space-y-3 text-sm"><p className="flex gap-3 items-center"><Mail size={18} className="text-brand" />team@threatintel.example</p><p className="flex gap-3 items-center"><Github size={18} className="text-brand" />github.com/your-team/threatintel-ai</p></div></div>
+        <div className="mt-6 space-y-3 text-sm"><p className="flex gap-3 items-center"><Mail size={18} className="text-brand" />{recipient || 'Contact email unavailable'}</p><p className="flex gap-3 items-center"><Github size={18} className="text-brand" />github.com/your-team/threatintel-ai</p></div></div>
       <form onSubmit={submit} className="card card-pad space-y-4">
+        {recipientError && <p role="alert" className="text-sm text-bad">{recipientError}</p>}
         <div><label className="label" htmlFor="n">Name</label><input id="n" required className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div><label className="label" htmlFor="e">Email</label><input id="e" type="email" required className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div><label className="label" htmlFor="m">Message</label><textarea id="m" required rows={5} className="input !py-3" value={f.msg} onChange={(e) => setF({ ...f, msg: e.target.value })} /></div>
-        <button className="btn-primary w-full">Send message</button></form>
+        <button className="btn-primary w-full" disabled={!recipient}>Send message</button></form>
     </div>
   )
 }

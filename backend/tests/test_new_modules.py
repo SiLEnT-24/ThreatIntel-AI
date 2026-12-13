@@ -1,6 +1,6 @@
 """Tests for ML (TF-IDF + Random Forest), .mbox upload, GeoLite2 fallback and blockchain-anchor fallback."""
 import os
-os.environ.update(USE_MOCK_DB="true", JWT_SECRET="test-secret-test-secret-test-secret", VIRUSTOTAL_API_KEY="", ABUSEIPDB_API_KEY="", GOOGLE_SAFE_BROWSING_API_KEY="", GEMINI_API_KEY="", ALCHEMY_API_KEY="", CHAIN_RPC_URL="", CHAIN_CONTRACT_ADDRESS="", CHAIN_PRIVATE_KEY="")
+os.environ.update(USE_MOCK_DB="true", JWT_SECRET="test-secret-test-secret-test-secret", VIRUSTOTAL_API_KEY="", ABUSEIPDB_API_KEY="", GOOGLE_SAFE_BROWSING_API_KEY="", OPENROUTER_API_KEY="", ALCHEMY_API_KEY="", CHAIN_RPC_URL="", CHAIN_CONTRACT_ADDRESS="", CHAIN_PRIVATE_KEY="")
 import asyncio, pytest
 from fastapi.testclient import TestClient
 from app.main import app

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, DragEvent } from 'react'
+import { lazy, Suspense, useState, useRef, useEffect, DragEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PieChart, Pie, Cell, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, BarChart, Bar, CartesianGrid } from 'recharts'
 import { Mail, ShieldCheck, ShieldAlert, ShieldX, HelpCircle, Flame, Globe2, Link2, FolderSearch, UploadCloud, ClipboardPaste, FileCode2, Play, Search, FileDown, Sparkles, Trash2, Eye, FlaskConical, Download, Send, StickyNote } from 'lucide-react'
@@ -6,8 +6,9 @@ import { api, download } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Badge, ClsBadge, Empty, PageHeader, Skeleton, Spinner, Stat, Table, Tabs, useLoad, useToast, repTone } from '../lib/ui'
 import { fmt, short, STATUSES, CLS, SEV_COLOR } from '../lib/utils'
-import { RiskGauge, ForensicsView, IocTable, GeoMap, IpCards, EvidencePanel } from '../components/Widgets'
+import { RiskGauge, ForensicsView, IocTable, IpCards, EvidencePanel } from '../components/Widgets'
 
+const GeoMap = lazy(() => import('../components/GeoMap').then((module) => ({ default: module.GeoMap })))
 const PIE = { SAFE: '#3FA66B', SUSPICIOUS: '#D1980B', MALICIOUS: '#C6473F', INCONCLUSIVE: '#8B93A4' } as Record<string, string>
 const tip = { contentStyle: { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', borderRadius: 12, fontSize: 12 } }
 
@@ -172,7 +173,7 @@ export function Details() {
         <div className="card card-pad lg:col-span-2"><h3 className="font-bold mb-3 flex items-center gap-2"><Eye size={18} />Message body excerpt <span className="text-xs text-muted font-normal">(untrusted text — displayed as plain text only)</span></h3><pre className="text-xs whitespace-pre-wrap break-words bg-bg/60 border border-line rounded-xl p-4 max-h-72 overflow-auto font-mono">{e.body_excerpt || '(empty)'}</pre></div></div>}
       {tab === 'forensics' && <ForensicsView inv={inv} />}
       {tab === 'iocs' && <IocTable items={inv.indicators} />}
-      {tab === 'geo' && <div className="space-y-4"><GeoMap points={inv.geo} height={340} /><IpCards points={inv.geo} /></div>}
+      {tab === 'geo' && <div className="space-y-4"><Suspense fallback={<Skeleton className="h-[340px]" />}><GeoMap points={inv.geo} height={340} /></Suspense><IpCards points={inv.geo} /></div>}
       {tab === 'evidence' && <EvidencePanel id={id} />}
       {tab === 'ai' && <div className="card card-pad">{inv.ai_summary ? <><div className="flex items-center gap-2 mb-3"><Sparkles className="text-accent" size={18} /><h3 className="font-bold">AI-generated summary</h3><Badge tone="accent">{inv.ai_summary.source}</Badge></div><div className="text-sm whitespace-pre-wrap leading-relaxed">{inv.ai_summary.answer}</div><p className="text-xs text-muted mt-4 border-t border-line pt-3">{inv.ai_summary.disclaimer}</p></> : <Empty title="No AI summary yet" sub="Generate one — it is stored with the investigation and included in the PDF." />}</div>}
       {tab === 'notes' && <div className="space-y-4"><div className="card card-pad"><label className="label" htmlFor="note">Add analyst note</label><textarea id="note" className="input !py-3" rows={3} value={note} onChange={(x) => setNote(x.target.value)} /><button className="btn-primary mt-3" disabled={!note.trim() || busy === 'note'} onClick={addNote}><Send size={16} />Add note</button></div>

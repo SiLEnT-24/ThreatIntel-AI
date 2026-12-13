@@ -1,7 +1,7 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from ..db import get_db
-from ..schemas import StatusIn, NoteIn, VerifyIn, AIIn
+from ..schemas import StatusIn, NoteIn, VerifyIn, AIIn, AIChatIn
 from ..security import current_user, scope, audit, rate_limit
 from ..services import evidence as ev, ai, report
 from ..services.pipeline import append_event
@@ -136,6 +136,17 @@ async def ai_investigate(body: AIIn, user=Depends(current_user)):
         await get_db().investigations.update_one({"investigation_id": inv["investigation_id"]}, {"$set": {"ai_summary": out}})
         await append_event(get_db(), inv["investigation_id"], "AI_SUMMARY_GENERATED", ev.sha256_obj(out["answer"]), {"source": out["source"]}, user["email"])
     await audit(user["id"], "ai_investigate", inv["investigation_id"], out["source"])
+    return out
+
+
+@router.post("/api/ai/chat", dependencies=[Depends(rate_limit(15))])
+async def ai_chat(body: AIChatIn, user=Depends(current_user)):
+    try:
+        out = await ai.answer_general(body.question)
+    except ai.OpenRouterError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+    out["generated_at"] = now_iso()
+    await audit(user["id"], "ai_chat", detail=out["source"])
     return out
 
 

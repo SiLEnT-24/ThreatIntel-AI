@@ -85,6 +85,6 @@ async def health(user=Depends(admin)):
     except Exception:
         ok = False
     return {"time": now_iso(), "database": {"connected": ok, "mock": settings.use_mock_db},
-            "integrations": {**{k: ("configured" if v else "not configured") for k, v in intel.configured().items()}, "Gemini": "configured" if settings.gemini_key else "not configured", "IP-API": "no key required"},
+            "integrations": {**{k: ("configured" if v else "not configured") for k, v in intel.configured().items()}, "OpenRouter": "configured" if settings.openrouter_key else "not configured", "IP-API": "no key required"},
             "counts": {c: await db[c].count_documents({}) for c in ("users", "investigations", "indicators", "evidence", "audit_logs")},
             "security": {"jwt_secret_from_env": not settings.jwt_secret_generated, "cors_origins": settings.origins, "max_upload_mb": settings.max_upload_bytes // (1024 * 1024)}}

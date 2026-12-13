@@ -1,12 +1,14 @@
-import { Component, Fragment, useState, useEffect, useRef, useMemo, FormEvent, ReactNode } from 'react'
+import { Component, Fragment, lazy, Suspense, useState, useEffect, useRef, useMemo, FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, Bot, Send, Paperclip, UploadCloud, FileDown, Sun, Moon, KeyRound, Sparkles, ShieldCheck, Info } from 'lucide-react'
 import { api, download } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Badge, ClsBadge, Empty, PageHeader, Skeleton, Spinner, Table, Tabs, useLoad, useToast, repTone } from '../lib/ui'
 import { fmt } from '../lib/utils'
-import { ForensicsView, IocTable, GeoMap, IpCards, EvidencePanel, InvestigationPicker, RiskGauge } from '../components/Widgets'
+import { ForensicsView, IocTable, IpCards, EvidencePanel, InvestigationPicker, RiskGauge } from '../components/Widgets'
 import { useTheme } from '../components/Shell'
+
+const GeoMap = lazy(() => import('../components/GeoMap').then((module) => ({ default: module.GeoMap })))
 
 function WithInvestigation({ title, sub, children }: { title: string; sub: string; children: (inv: any) => any }) {
   const [id, setId] = useState(''); const { data, loading } = useLoad(() => (id ? api(`/api/investigations/${id}`) : Promise.resolve(null)), [id])
@@ -136,7 +138,7 @@ export function Intel() {
 }
 
 export function Geo() {
-  const { data, loading } = useLoad(() => api('/api/geo/overview')); const [ip, setIp] = useState(''); const [one, setOne] = useState<any>(null); const toast = useToast(); const [busy, setBusy] = useState(false)
+  const { data, loading, error, reload } = useLoad(() => api('/api/geo/overview')); const [ip, setIp] = useState(''); const [one, setOne] = useState<any>(null); const toast = useToast(); const [busy, setBusy] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
   const look = async (e: FormEvent) => { e.preventDefault(); setOne(null); setBusy(true); try { setOne(await api(`/api/geolocation/${encodeURIComponent(ip.trim())}`)) } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
   const pts = useMemo(() => (data?.points || []).filter((p: any) => p.classification === 'public' || p.status !== 'not_applicable'), [data?.points])
@@ -144,8 +146,12 @@ export function Geo() {
   return (
     <div><PageHeader title="IP Geolocation" sub="Approximate locations of IPs found across your investigations. Private and reserved addresses are never geolocated." />
       <div className="card card-pad mb-4 flex gap-2 items-start rounded-2xl"><Info size={18} className="text-brand shrink-0 mt-0.5" /><p className="text-sm text-muted">Geolocation reflects where an IP address is registered or routed. It is <b className="text-ink">approximate</b> and must never be treated as an attacker’s physical location or identity.</p></div>
-      <div ref={mapRef}>{loading ? <Skeleton className="h-96" /> : <GeoMap points={pts} focusPoint={one} height={420} />}</div>
-      {!loading && <div className="mt-5"><IpCards points={data.points} /></div>}
+      <div ref={mapRef} className="relative overflow-hidden rounded-lg">
+        <Suspense fallback={<Skeleton className="h-[420px]" />}><GeoMap points={pts} focusPoint={one} height={420} /></Suspense>
+        {loading && <div className="absolute right-3 top-3 z-[500] rounded-full border border-line bg-surface/90 px-3 py-1.5 text-xs text-muted shadow" role="status">Loading IP locations…</div>}
+      </div>
+      {error && <div className="card card-pad mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-bad" role="alert"><span>Could not load saved IP locations: {error}</span><button className="btn-ghost" onClick={() => void reload()}>Retry</button></div>}
+      {!loading && !error && data && <div className="mt-5"><IpCards points={data.points} /></div>}
       <form onSubmit={look} className="card card-pad mt-5"><h3 className="font-bold mb-3">Look up a single IP</h3><div className="flex flex-col sm:flex-row gap-2"><input className="input font-mono" placeholder="e.g. 8.8.8.8" value={ip} onChange={(e) => setIp(e.target.value)} required /><button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Locate</button></div>
         {one && <div className="mt-4"><IpCards points={[one]} /></div>}</form>
     </div>
@@ -154,7 +160,7 @@ export function Geo() {
 
 type AssistantMessage =
   | { role: 'user'; text: string }
-  | { role: 'assistant'; answer: string; source: string; disclaimer: string }
+  | { role: 'assistant'; answer: string }
   | { role: 'error'; answer: string }
 
 class AssistantErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string; retryKey: number }> {
@@ -181,20 +187,24 @@ export function Assistant() {
 }
 
 function AssistantChat() {
+  const [mode, setMode] = useState<'general' | 'investigation'>('general')
   const [id, setId] = useState(''); const { data: inv } = useLoad(() => (id ? api(`/api/investigations/${id}`) : Promise.resolve(null)), [id])
   const [msgs, setMsgs] = useState<AssistantMessage[]>([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const end = useRef<HTMLDivElement>(null); const toast = useToast()
-  useEffect(() => setMsgs([]), [id]); useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [msgs, busy])
+  useEffect(() => { setMsgs([]) }, [id, mode])
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs, busy])
   const ask = async (text: string) => {
-    if (!id || !text.trim()) return
+    if ((mode === 'investigation' && !id) || !text.trim()) return
     setMsgs((m) => [...m, { role: 'user', text }]); setQ(''); setBusy(true)
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 20_000)
     try {
-      const r = await api<unknown>('/api/ai/investigate', { body: { investigation_id: id, question: text }, signal: controller.signal })
+      const r = mode === 'investigation'
+        ? await api<unknown>('/api/ai/investigate', { body: { investigation_id: id, question: text }, signal: controller.signal })
+        : await api<unknown>('/api/ai/chat', { body: { question: text }, signal: controller.signal })
       if (!r || typeof r !== 'object') throw new Error('The assistant returned an invalid response.')
       const response = r as Record<string, unknown>
       if (typeof response.answer !== 'string') throw new Error('The assistant returned an invalid response.')
-      const message: AssistantMessage = { role: 'assistant', answer: response.answer, source: typeof response.source === 'string' ? response.source : 'unknown', disclaimer: typeof response.disclaimer === 'string' ? response.disclaimer : '' }
+      const message: AssistantMessage = { role: 'assistant', answer: response.answer }
       setMsgs((m) => [...m, message])
     } catch (e) {
       const message = e instanceof Error && e.name === 'AbortError' ? 'The assistant request timed out. Check that the backend is responding and try again.' : e instanceof Error ? e.message : 'Assistant request failed. Please try again.'
@@ -202,22 +212,28 @@ function AssistantChat() {
       toast('err', message)
     } finally { window.clearTimeout(timeout); setBusy(false) }
   }
-  const PROMPTS = ['Why is this email classified this way?', 'Explain the SPF, DKIM and DMARC results', 'Summarise the forensic evidence', 'Interpret the URL and IP reputation findings', 'What mitigation steps do you recommend?']
+  const PROMPTS = mode === 'investigation'
+    ? ['Explain why this email was flagged in simple terms', 'What do SPF, DKIM and DMARC mean?', 'Summarise the evidence and what I should do next', 'Explain these link and IP findings simply', 'What should I do next?']
+    : ['Explain phishing in simple terms', 'What do SPF, DKIM and DMARC mean?', 'I got a suspicious email. What should I do?', 'What is a threat intelligence indicator?']
+  const hasInvestigation = mode === 'investigation'
   return (
-    <div><PageHeader title="AI Investigation Assistant" sub="Gemini explains your real findings. It cannot invent evidence — verified findings are always shown alongside."><InvestigationPicker value={id} onChange={setId} /></PageHeader>
-      {!id ? <div className="card"><Empty title="Select an investigation" action={<Link to="/app/analyze" className="btn-primary">Analyse an email</Link>} /></div> : <div className="grid lg:grid-cols-[360px_1fr] gap-4 items-start">
-        <div className="card card-pad lg:sticky lg:top-4"><div className="flex items-center gap-2 mb-3"><ShieldCheck size={18} className="text-ok" /><h3 className="font-bold">Verified findings</h3></div>
+    <div><PageHeader title="AI Assistant" sub="Ask a cybersecurity question in plain language, or get an easy-to-understand explanation of an investigation."><div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex gap-2"><button type="button" className={mode === 'general' ? 'btn-primary' : 'btn-ghost'} aria-pressed={mode === 'general'} onClick={() => setMode('general')}>General questions</button><button type="button" className={mode === 'investigation' ? 'btn-primary' : 'btn-ghost'} aria-pressed={mode === 'investigation'} onClick={() => setMode('investigation')}>Investigation Q&amp;A</button></div>
+      {hasInvestigation && <InvestigationPicker value={id} onChange={setId} />}
+    </div></PageHeader>
+      {hasInvestigation && !id ? <div className="card"><Empty title="Select an investigation" sub="Analyse an email first to ask questions about its findings." action={<Link to="/app/analyze" className="btn-primary">Analyse an email</Link>} /></div> : <div className={`grid ${hasInvestigation ? 'lg:grid-cols-[360px_1fr]' : ''} gap-4 items-start`}>
+        {hasInvestigation && <div className="card card-pad lg:sticky lg:top-4"><div className="flex items-center gap-2 mb-3"><ShieldCheck size={18} className="text-ok" /><h3 className="font-bold">Verified findings</h3></div>
           {inv ? <><div className="flex justify-center"><RiskGauge score={inv.detection.risk_score} cls={inv.detection.classification} size={150} /></div><div className="text-center mb-3"><ClsBadge v={inv.detection.classification} /></div>
             <ul className="text-xs space-y-1.5 text-muted">{inv.detection.findings.slice(0, 6).map((f: any, i: number) => <li key={i}>• {f.title} <b className="text-ink">+{f.weight}</b></li>)}</ul>
-            <p className="text-[11px] text-muted mt-3">SPF {inv.forensics.authentication.spf.result} · DKIM {inv.forensics.authentication.dkim.result} · DMARC {inv.forensics.authentication.dmarc.result}</p></> : <Skeleton className="h-60" />}</div>
-        <div className="card flex flex-col min-h-[520px]"><div className="p-4 border-b border-line flex items-center gap-2"><Sparkles size={18} className="text-accent" /><b>AI explanation</b><Badge tone="accent">AI-generated</Badge></div>
+            <p className="text-[11px] text-muted mt-3">SPF {inv.forensics.authentication.spf.result} · DKIM {inv.forensics.authentication.dkim.result} · DMARC {inv.forensics.authentication.dmarc.result}</p></> : <Skeleton className="h-60" />}</div>}
+        <div className="card flex flex-col min-h-[520px]"><div className="p-4 border-b border-line flex items-center gap-2"><Sparkles size={18} className="text-accent" /><b>{hasInvestigation ? 'Investigation answers' : 'General answers'}</b><Badge tone="accent">AI-generated</Badge></div>
           <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[60vh]">
-            {msgs.length === 0 && <div><p className="text-sm text-muted mb-3">Ask a question or pick a suggestion:</p><div className="flex flex-wrap gap-2">{PROMPTS.map((p) => <button key={p} className="btn-ghost !min-h-[40px] !text-xs" onClick={() => ask(p)}>{p}</button>)}<button className="btn-primary !min-h-[40px] !text-xs" onClick={() => ask('Write a concise investigation summary for a security analyst.')}>Generate investigation summary</button></div></div>}
+            {msgs.length === 0 && <div><p className="text-sm text-muted mb-3">Ask a question or pick a suggestion:</p><div className="flex flex-wrap gap-2">{PROMPTS.map((p) => <button key={p} className="btn-ghost !min-h-[40px] !text-xs" onClick={() => ask(p)}>{p}</button>)}{hasInvestigation && <button className="btn-primary !min-h-[40px] !text-xs" onClick={() => ask('Write a concise investigation summary for a security analyst.')}>Generate investigation summary</button>}</div></div>}
             {msgs.map((m, i) => m.role === 'user' ? <div key={i} className="ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-brand text-white px-4 py-2.5 text-sm w-fit">{m.text}</div> :
               m.role === 'error' ? <div key={i} className="max-w-[95%] rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad" role="alert">{m.answer}</div> :
-                <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div><p className="text-[11px] text-muted mt-1.5 flex items-center gap-1.5"><Badge tone={m.source === 'gemini' ? 'accent' : 'warn'}>{m.source}</Badge>{m.disclaimer}</p></div>)}
-            {busy && <div className="flex items-center gap-2 text-sm text-muted"><Spinner size={16} />Analysing findings…</div>}<div ref={end} /></div>
-          <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" placeholder="Ask about this investigation…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
+                <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div></div>)}
+            {busy && <div className="flex items-center gap-2 text-sm text-muted"><Spinner size={16} />{hasInvestigation ? 'Reviewing the findings…' : 'Preparing a clear answer…'}</div>}<div ref={end} /></div>
+          <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" placeholder={hasInvestigation ? 'Ask about this email in plain language…' : 'Ask a question — answers are explained simply…'} value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
     </div>
   )
 }

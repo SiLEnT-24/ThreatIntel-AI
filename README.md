@@ -3,7 +3,7 @@
 AI-powered email threat detection, forensic analysis, threat-intelligence correlation, IP geolocation and evidence management.
 Built for **SIH Problem Statement 26106** (AICTE · Cyber Security Cell).
 
-**Stack (see Figure 6.1 mapping below):** React + Vite + TypeScript + Tailwind + Recharts + Leaflet · FastAPI + Pydantic · MongoDB · Gemini · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
+**Stack (see Figure 6.1 mapping below):** React + Vite + TypeScript + Tailwind + Recharts + Leaflet · FastAPI + Pydantic · MongoDB · OpenRouter · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
 
 ## Folder structure
 ```
@@ -49,7 +49,9 @@ No MongoDB handy? Set `USE_MOCK_DB=true` and `pip install -r requirements-dev.tx
 | AbuseIPDB | `ABUSEIPDB_API_KEY` | IP reputation marked **not configured** |
 | Google Safe Browsing | `GOOGLE_SAFE_BROWSING_API_KEY` | URL threat match marked **not configured** |
 | Alchemy NFT API | `ALCHEMY_API_KEY` | NFT contract metadata lookup unavailable |
-| Gemini | `GEMINI_API_KEY` | Deterministic, clearly-labelled explanation from verified findings |
+| OpenRouter | `OPENROUTER_API_KEY` | Investigation Q&A has a deterministic fallback; general Q&A requires this key |
+
+Set `OPENROUTER_MODEL` to select an OpenRouter model (default: `openai/gpt-4o-mini`). Configure `OPENROUTER_API_KEY` in `backend/.env` for local development or your backend hosting provider for deployment. Keep the key server-side; never add it to frontend environment variables.
 | IP-API | none | — |
 
 The whole demo workflow works with zero keys; unavailable checks are labelled, never faked.
@@ -57,7 +59,7 @@ The whole demo workflow works with zero keys; unavailable checks are labelled, n
 ## Demo workflow (SIH)
 1. Register → log in. 2. **Email Analyzer → Safe demonstration dataset** (or upload an .eml).
 3. Open the investigation: verdict, explainable findings, SPF/DKIM/DMARC, delivery path, timeline.
-4. *Indicators* tab (threat intel) and *Geolocation* tab (map). 5. *AI summary*. 6. *Evidence → Verify integrity*.
+4. *Indicators* tab (threat intel) and *Geolocation* tab (map). 5. Ask general cybersecurity questions or open *Investigation Q&A* for case-grounded answers and AI summary. 6. *Evidence → Verify integrity*.
 7. *PDF report*. 8. *History*.
 Tamper check: change a stored field in MongoDB (e.g. `detection.risk_score`) and press **Verify integrity** → `TAMPERING_DETECTED`.
 
@@ -89,7 +91,7 @@ Covers: normal, phishing, spoofed, suspicious URL/domain/IP, private IP, suspici
 ## API summary
 Auth `POST /api/auth/register|login`, `GET|PATCH /api/auth/profile` · Email `POST /api/email/analyze|upload|header-analysis`, `GET/POST /api/email/samples` ·
 Threat `POST /api/threat/url-check|ip-check|domain-check|hash-check`, `GET /api/threat/nft-contract-metadata?contract_address=0x...`, `POST /api/attachment/analyze`, `GET /api/geolocation/{ip}` ·
-AI `POST /api/ai/investigate` · Cases `GET /api/investigations`, `GET|DELETE /api/investigations/{id}`, `PATCH .../status`, `POST .../notes` ·
+AI `POST /api/ai/chat` (general questions), `POST /api/ai/investigate` (investigation Q&A and summaries) · Cases `GET /api/investigations`, `GET|DELETE /api/investigations/{id}`, `PATCH .../status`, `POST .../notes` ·
 Evidence `GET /api/evidence/{id}`, `POST /api/evidence/verify` · Reports `GET /api/reports/{id}/pdf` · `GET /api/dashboard/stats` · Admin `/api/admin/users|audit-logs|health`.
 Interactive docs at `/docs`.
 

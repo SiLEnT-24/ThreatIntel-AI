@@ -2,11 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Case-file palette: warm ochre/amber as the working accent (evidence-tag colour), a quiet teal for
-   secondary/AI callouts, brick-red/green/amber for verdicts. Deliberately not the blue→purple SaaS
-   gradient or the neon-on-black look — this is an investigator's tool, not a growth dashboard. */
-:root{--bg:11 12 16;--surface:17 19 25;--surface2:23 26 34;--border:40 45 58;--text:224 228 236;--muted:142 150 167;--brand:196 138 42;--accent:61 138 130;--cyan:90 140 189;--ok:63 166 107;--warn:209 152 11;--bad:198 72 64;color-scheme:dark}
-.light{--bg:246 245 240;--surface:255 255 255;--surface2:239 237 229;--border:220 216 202;--text:27 28 23;--muted:106 110 97;color-scheme:light}
+:root{--bg:8 9 11;--surface:13 14 17;--surface2:20 22 26;--border:42 45 51;--text:240 241 244;--muted:153 158 168;--brand:118 98 220;--accent:104 190 177;--cyan:112 166 229;--ok:63 166 107;--warn:209 152 11;--bad:198 72 64;color-scheme:dark}
+.light{--bg:248 249 251;--surface:255 255 255;--surface2:243 244 247;--border:225 227 232;--text:24 25 29;--muted:105 110 120;--brand:96 79 218;--accent:35 133 119;--cyan:57 119 188;color-scheme:light}
 
 html,body,#root{min-height:100%}
 html{-webkit-text-size-adjust:100%}
@@ -16,13 +13,13 @@ body{@apply bg-bg text-ink font-sans antialiased overflow-x-hidden;padding-botto
 h1,h2,h3{letter-spacing:-0.01em}
 
 @layer components{
-  .card{@apply bg-surface border border-line rounded-lg shadow-card}
+  .card{@apply bg-surface border border-line rounded-xl shadow-card}
   .card-pad{@apply p-4 sm:p-5}
-  .btn{@apply inline-flex items-center justify-center gap-2 rounded-md px-4 min-h-[44px] text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg}
+  .btn{@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 min-h-[44px] text-sm font-semibold transition duration-200 active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg}
   .btn-primary{@apply btn text-white bg-brand hover:bg-brand/90}
-  .btn-ghost{@apply btn border border-line bg-surface2/60 text-ink hover:bg-surface2}
+  .btn-ghost{@apply btn border border-line bg-surface2/60 text-ink hover:bg-surface2 hover:border-brand/40}
   .btn-danger{@apply btn bg-bad/15 text-bad border border-bad/30 hover:bg-bad/25}
-  .input{@apply w-full rounded-md border border-line bg-bg/60 px-3.5 min-h-[44px] text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand/50 focus:border-brand/60}
+  .input{@apply w-full rounded-lg border border-line bg-bg/60 px-3.5 min-h-[44px] text-sm text-ink placeholder:text-muted/70 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand/50 focus:border-brand/60}
   .label{@apply block text-xs font-semibold text-muted mb-1.5}
   .th{@apply text-left text-[11px] font-semibold uppercase tracking-wide text-muted px-3 py-2.5 whitespace-nowrap border-b border-line}
   .td{@apply px-3 py-3 text-sm align-top border-t border-line/70}
@@ -31,9 +28,12 @@ h1,h2,h3{letter-spacing:-0.01em}
   /* left accent bar: used for selected nav items and for severity call-outs — a structural device
      that reads like a case-file tab, not decoration */
   .bar-left{box-shadow:inset 3px 0 0 0 rgb(var(--brand))}
-  .hero-bg{background:radial-gradient(62rem 24rem at 15% -10%,rgb(var(--brand)/.16),transparent 60%),radial-gradient(40rem 20rem at 100% 10%,rgb(var(--accent)/.14),transparent 55%),rgb(var(--bg))}
+  .hero-bg{background:radial-gradient(58rem 30rem at 8% -18%,rgb(var(--brand)/.15),transparent 62%),radial-gradient(42rem 24rem at 94% 4%,rgb(var(--accent)/.08),transparent 58%),rgb(var(--bg))}
 }
-.light .hero-bg{background:radial-gradient(62rem 24rem at 15% -10%,rgb(var(--brand)/.10),transparent 60%),radial-gradient(40rem 20rem at 100% 10%,rgb(var(--accent)/.08),transparent 55%),rgb(var(--bg))}
+.btn-primary{box-shadow:0 8px 24px rgb(var(--brand)/.18),inset 0 1px 0 rgb(255 255 255/.12)}
+.card{box-shadow:0 12px 32px rgb(0 0 0/.16),inset 0 1px 0 rgb(var(--border)/.45)}
+.light .card{box-shadow:0 8px 24px rgb(20 24 40/.045),inset 0 1px 0 rgb(255 255 255/.8)}
+.light .hero-bg{background:radial-gradient(58rem 30rem at 8% -18%,rgb(var(--brand)/.09),transparent 62%),radial-gradient(42rem 24rem at 94% 4%,rgb(var(--accent)/.06),transparent 58%),rgb(var(--bg))}
 .leaflet-container{background:rgb(var(--surface2));font-family:inherit;border-radius:.5rem;z-index:0}
 .skeleton{background:linear-gradient(90deg,rgb(var(--surface2)),rgb(var(--border)/.6),rgb(var(--surface2)));background-size:200% 100%;animation:sk 1.3s infinite;border-radius:.5rem}
 @keyframes sk{to{background-position:-200% 0}}

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback, ReactNode, useEffect, useRef } from 'react'
 import { CheckCircle2, AlertTriangle, Info, X, Loader2, Inbox } from 'lucide-react'
 import { CLS } from './utils'
 
@@ -70,7 +70,19 @@ export const Table = ({ children }: { children: ReactNode }) => <div className="
 
 export function useLoad<T>(fn: () => Promise<T>, deps: any[] = []) {
   const [data, setData] = useState<T | null>(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true)
-  const reload = useCallback(() => { setLoading(true); setError(''); fn().then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false)) }, deps) // eslint-disable-line
-  useEffect(reload, [reload])
+  const requestId = useRef(0)
+  const reload = useCallback(() => {
+    const id = ++requestId.current
+    setLoading(true)
+    setError('')
+    return fn()
+      .then((value) => { if (id === requestId.current) setData(value) })
+      .catch((e) => { if (id === requestId.current) setError(e instanceof Error ? e.message : 'Request failed') })
+      .finally(() => { if (id === requestId.current) setLoading(false) })
+  }, deps) // eslint-disable-line
+  useEffect(() => {
+    void reload()
+    return () => { requestId.current += 1 }
+  }, [reload])
   return { data, error, loading, reload, setData }
 }
