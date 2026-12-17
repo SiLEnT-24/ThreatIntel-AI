@@ -6,7 +6,18 @@ import { Spinner } from '../lib/ui'
 
 export function useTheme() {
   const [light, setLight] = useState(document.documentElement.classList.contains('light'))
-  const toggle = () => { const n = !light; setLight(n); document.documentElement.classList.toggle('light', n); try { localStorage.setItem('ti_theme', n ? 'light' : 'dark') } catch { /* ignore */ } }
+  useEffect(() => {
+    const sync = () => setLight(document.documentElement.classList.contains('light'))
+    window.addEventListener('ti:theme-change', sync)
+    return () => window.removeEventListener('ti:theme-change', sync)
+  }, [])
+  const toggle = () => {
+    const next = !document.documentElement.classList.contains('light')
+    document.documentElement.classList.toggle('light', next)
+    setLight(next)
+    try { localStorage.setItem('ti_theme', next ? 'light' : 'dark') } catch { /* ignore */ }
+    window.dispatchEvent(new Event('ti:theme-change'))
+  }
   return { light, toggle }
 }
 export const ThemeButton = () => { const { light, toggle } = useTheme(); return <button onClick={toggle} className="btn-ghost !px-3" aria-label="Toggle theme">{light ? <Moon size={18} /> : <Sun size={18} />}</button> }

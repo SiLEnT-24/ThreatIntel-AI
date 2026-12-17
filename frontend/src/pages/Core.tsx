@@ -55,8 +55,8 @@ export function Dashboard() {
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold truncate">{a.email.subject || '(no subject)'}</p><p className="text-xs text-muted truncate">{a.email.from} · {fmt(a.created_at)}</p></div><Badge tone={CLS[a.detection.classification].c}>{a.detection.risk_score}</Badge></Link>))}</div>}</div>
       </div>
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="card card-pad"><h3 className="font-bold mb-3">Quick email analysis</h3><textarea className="input !py-3 font-mono text-xs" rows={5} placeholder="Paste raw email source or message text…" value={quick} onChange={(e) => setQuick(e.target.value)} />
-          <button className="btn-primary mt-3 w-full sm:w-auto" onClick={runQuick} disabled={qb || !quick.trim()}>{qb ? <Spinner /> : <Play size={16} />}Analyse</button></div>
+        <div className="card card-pad"><h3 className="font-bold mb-3">Quick email analysis</h3><textarea className="input !py-3 font-mono text-xs" rows={5} aria-label="Raw email source or message text" placeholder="Paste raw email source or message text…" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <button className="btn-primary mt-3 w-full sm:w-auto" onClick={runQuick} disabled={qb || quick.trim().length < 5}>{qb ? <Spinner /> : <Play size={16} />}Analyse</button></div>
         <div className="card card-pad"><h3 className="font-bold mb-3">Latest threat intelligence findings</h3>
           {data.latest_intel.length === 0 ? <Empty title="No verified findings" sub="Configure API keys in .env to enable reputation lookups." /> : <div className="space-y-2">{data.latest_intel.map((x: any, i: number) => <div key={i} className="flex items-center gap-3 text-sm"><Badge tone={repTone(x.reputation)}>{x.reputation}</Badge><span className="font-mono text-xs truncate flex-1">{short(x.value, 44)}</span><span className="text-xs text-muted shrink-0">{x.source}</span></div>)}</div>}</div>
       </div>
@@ -96,11 +96,11 @@ export function Analyzer() {
       <div className="card card-pad">
         <Tabs value={mode} onChange={setMode} tabs={[{ id: 'upload', label: 'Upload .eml / .mbox', icon: <UploadCloud size={16} /> }, { id: 'paste', label: 'Paste content', icon: <ClipboardPaste size={16} /> }, { id: 'headers', label: 'Headers only', icon: <FileCode2 size={16} /> }]} />
         {mode === 'upload' ? (
-          <div onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={onDrop} onClick={() => inp.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && inp.current?.click()}
-            className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition ${drag ? 'border-brand bg-brand/10' : 'border-line hover:border-brand/60 hover:bg-surface2/40'}`}>
+          <label htmlFor="email-file" onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
+            className={`block cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition focus-within:ring-2 focus-within:ring-brand/60 ${drag ? 'border-brand bg-brand/10' : 'border-line hover:border-brand/60 hover:bg-surface2/40'}`}>
             <UploadCloud className="mx-auto text-brand mb-3" size={40} />{file ? <><p className="font-semibold">{file.name}</p><p className="text-xs text-muted">{(file.size / 1024).toFixed(1)} KB · click to change</p></> : <><p className="font-semibold">Drop an .eml / .mbox file or tap to browse</p><p className="text-xs text-muted mt-1">Max 10 MB · parsed safely, never executed</p></>}
-            <input ref={inp} type="file" accept=".eml,.mbox,.txt,message/rfc822" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} /></div>
-        ) : <textarea className="input !py-3 font-mono text-xs" rows={12} placeholder={mode === 'paste' ? 'Paste the full raw email (with headers) or just the message text…' : 'Paste the full email headers (Received, Authentication-Results, From, …)'} value={text} onChange={(e) => setText(e.target.value)} />}
+            <input id="email-file" ref={inp} type="file" accept=".eml,.mbox,.txt,message/rfc822" className="sr-only" aria-label="Choose an email file to analyze" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+        ) : <textarea className="input !py-3 font-mono text-xs" rows={12} maxLength={mode === 'paste' ? 2_000_000 : 500_000} aria-label={mode === 'paste' ? 'Email content' : 'Email headers'} placeholder={mode === 'paste' ? 'Paste the full raw email (with headers) or just the message text…' : 'Paste the full email headers (Received, Authentication-Results, From, …)'} value={text} onChange={(e) => setText(e.target.value)} />}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-5">
           <label className="flex items-start gap-3 text-sm cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={lookups} onChange={(e) => setLookups(e.target.checked)} /><span><b>Run external threat-intelligence lookups</b><span className="block text-xs text-muted">Sends URLs, domains, IPs and hashes (never file contents) to configured services.</span></span></label>
           <button className="btn-primary !min-h-[50px] sm:min-w-44" disabled={!ready || busy} onClick={submit}>{busy ? <Spinner /> : <Play size={18} />}Analyse email</button></div>
@@ -123,11 +123,12 @@ export function History() {
       <PageHeader title="Investigation History" sub="Search, filter and manage all investigations."><Link to="/app/analyze" className="btn-primary">New analysis</Link></PageHeader>
       <div className="card card-pad mb-4">
         <div className="flex items-center justify-between mb-3"><h3 className="font-bold text-sm">Filters</h3>
-          {(f.q || f.severity || f.status || f.date_from || f.date_to) && <button className="text-xs font-semibold text-brand" onClick={() => set2({ q: '', severity: '', status: '', classification: '', date_from: '', date_to: '' })}>Clear filters</button>}</div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2"><label className="label" htmlFor="f-q">Search</label><div className="relative"><Search size={16} className="absolute left-3.5 top-3.5 text-muted" /><input id="f-q" className="input !pl-10" placeholder="ID, subject, sender" value={f.q} onChange={(e) => set('q', e.target.value)} /></div></div>
+          {(f.q || f.severity || f.status || f.classification || f.date_from || f.date_to) && <button className="text-xs font-semibold text-brand" onClick={() => set2({ q: '', severity: '', status: '', classification: '', date_from: '', date_to: '' })}>Clear filters</button>}</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          <div className="lg:col-span-2"><label className="label" htmlFor="f-q">Search</label><div className="relative"><Search size={16} className="absolute left-3.5 top-3.5 text-muted" /><input id="f-q" className="input !pl-10" maxLength={80} placeholder="ID, subject, sender" value={f.q} onChange={(e) => set('q', e.target.value)} /></div></div>
           <div><label className="label" htmlFor="f-sev">Severity</label><select id="f-sev" className="input" value={f.severity} onChange={(e) => set('severity', e.target.value)}><option value="">Any severity</option>{['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'].map((s) => <option key={s}>{s}</option>)}</select></div>
           <div><label className="label" htmlFor="f-st">Status</label><select id="f-st" className="input" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">Any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
+          <div><label className="label" htmlFor="f-classification">Classification</label><select id="f-classification" className="input" value={f.classification} onChange={(e) => set('classification', e.target.value)}><option value="">Any classification</option>{['MALICIOUS', 'SUSPICIOUS', 'SAFE', 'INCONCLUSIVE'].map((value) => <option key={value} value={value}>{value[0] + value.slice(1).toLowerCase()}</option>)}</select></div>
           <div><label className="label" htmlFor="f-from">From date</label><input id="f-from" type="date" className="input" value={f.date_from} onChange={(e) => set('date_from', e.target.value)} /></div>
           <div><label className="label" htmlFor="f-to">To date</label><input id="f-to" type="date" className="input" value={f.date_to} onChange={(e) => set('date_to', e.target.value)} /></div>
         </div></div>
@@ -141,7 +142,7 @@ export function History() {
 export function Details() {
   const { id = '' } = useParams(); const nav = useNavigate(); const toast = useToast(); const { user } = useAuth()
   const { data: inv, loading, error, reload, setData } = useLoad(() => api(`/api/investigations/${id}`), [id])
-  const [tab, setTab] = useState('overview'); const [note, setNote] = useState(''); const [busy, setBusy] = useState('')
+  const [tab, setTab] = useState('overview'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(''); const [selectedGeoIp, setSelectedGeoIp] = useState('')
   if (loading) return <div className="space-y-4"><Skeleton className="h-40" /><Skeleton className="h-72" /></div>
   if (error || !inv) return <Empty title="Investigation not found" sub={error} action={<Link to="/app/history" className="btn-ghost">Back to history</Link>} />
   const d = inv.detection, e = inv.email
@@ -173,10 +174,10 @@ export function Details() {
         <div className="card card-pad lg:col-span-2"><h3 className="font-bold mb-3 flex items-center gap-2"><Eye size={18} />Message body excerpt <span className="text-xs text-muted font-normal">(untrusted text — displayed as plain text only)</span></h3><pre className="text-xs whitespace-pre-wrap break-words bg-bg/60 border border-line rounded-xl p-4 max-h-72 overflow-auto font-mono">{e.body_excerpt || '(empty)'}</pre></div></div>}
       {tab === 'forensics' && <ForensicsView inv={inv} />}
       {tab === 'iocs' && <IocTable items={inv.indicators} />}
-      {tab === 'geo' && <div className="space-y-4"><Suspense fallback={<Skeleton className="h-[340px]" />}><GeoMap points={inv.geo} height={340} /></Suspense><IpCards points={inv.geo} /></div>}
+      {tab === 'geo' && <div className="space-y-4"><Suspense fallback={<Skeleton className="h-[340px]" />}><GeoMap points={inv.geo} focusPoint={inv.geo.find((point: any) => point.ip === selectedGeoIp)} height={340} /></Suspense><IpCards points={inv.geo.map((point: any) => ({ ...point, analysis_at: inv.created_at }))} onSelectIp={(point) => setSelectedGeoIp(point.ip)} /></div>}
       {tab === 'evidence' && <EvidencePanel id={id} />}
       {tab === 'ai' && <div className="card card-pad">{inv.ai_summary ? <><div className="flex items-center gap-2 mb-3"><Sparkles className="text-accent" size={18} /><h3 className="font-bold">AI-generated summary</h3><Badge tone="accent">{inv.ai_summary.source}</Badge></div><div className="text-sm whitespace-pre-wrap leading-relaxed">{inv.ai_summary.answer}</div><p className="text-xs text-muted mt-4 border-t border-line pt-3">{inv.ai_summary.disclaimer}</p></> : <Empty title="No AI summary yet" sub="Generate one — it is stored with the investigation and included in the PDF." />}</div>}
-      {tab === 'notes' && <div className="space-y-4"><div className="card card-pad"><label className="label" htmlFor="note">Add analyst note</label><textarea id="note" className="input !py-3" rows={3} value={note} onChange={(x) => setNote(x.target.value)} /><button className="btn-primary mt-3" disabled={!note.trim() || busy === 'note'} onClick={addNote}><Send size={16} />Add note</button></div>
+      {tab === 'notes' && <div className="space-y-4">      <div className="card card-pad"><label className="label" htmlFor="note">Add analyst note</label><textarea id="note" className="input !py-3" rows={3} maxLength={2000} value={note} onChange={(x) => setNote(x.target.value)} /><button className="btn-primary mt-3" disabled={!note.trim() || busy === 'note'} onClick={addNote}><Send size={16} />Add note</button></div>
         {inv.notes.length === 0 ? <Empty title="No notes yet" /> : inv.notes.slice().reverse().map((n: any) => <div key={n.id} className="card card-pad !py-3.5"><div className="flex items-center gap-2 text-xs text-muted mb-1"><StickyNote size={14} />{n.author} · {fmt(n.timestamp)}</div><p className="text-sm whitespace-pre-wrap">{n.text}</p></div>)}</div>}
     </div>
   )

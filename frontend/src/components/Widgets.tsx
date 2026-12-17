@@ -76,20 +76,26 @@ export function IocTable({ items }: { items: any[] }) {
   )
 }
 
-export function IpCards({ points }: { points: any[] }) {
+export function IpCards({ points, onSelectIp }: { points: any[]; onSelectIp?: (point: any) => void }) {
   if (!points.length) return <Empty title="No IP addresses extracted" sub="This email did not expose any IP addresses in its headers or links." />
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{points.map((g, i) => (
-      <div key={i} className="card card-pad !p-4"><div className="flex justify-between items-start gap-2"><p className="font-mono font-bold break-all">{g.ip}</p><Badge tone={g.classification === 'public' ? 'brand' : 'muted'}>{g.classification}</Badge></div>
-        {g.status === 'ok' ? <div className="text-sm mt-2 space-y-0.5"><p>{[g.city, g.region, g.country].filter(Boolean).join(', ')}</p><p className="text-muted text-xs">{g.isp}</p><p className="text-muted text-xs">{g.asn}</p></div> : <p className="text-xs text-muted mt-2">{g.message || g.status}</p>}
+      <div key={i} className="card card-pad !p-4"><div className="flex justify-between items-start gap-2">{onSelectIp && g.status === 'ok' && g.lat != null && g.lon != null
+        ? <button type="button" className="font-mono font-bold break-all text-left text-brand underline underline-offset-2 hover:text-ink" onClick={() => onSelectIp(g)} aria-label={`Show approximate location for ${g.ip}`}>{g.ip}</button>
+        : <p className="font-mono font-bold break-all">{g.ip}</p>}<Badge tone={g.classification === 'public' ? 'brand' : 'muted'}>{g.classification}</Badge></div>
+        {g.status === 'ok' ? <div className="text-sm mt-2 space-y-0.5"><p>{[g.city, g.region, g.country].filter(Boolean).join(', ')}</p><p className="text-muted text-xs">{g.isp}</p><p className="text-muted text-xs">{g.asn}</p></div> : g.classification !== 'public'
+          ? <div className="text-xs text-muted mt-2"><p>Location unavailable for this non-public IP address.</p>{g.message && <p>{g.message}</p>}</div>
+          : <p className="text-xs text-muted mt-2">{g.message || g.status}</p>}
         {g.reputation && <div className="mt-2"><Badge tone={repTone(g.reputation.reputation)}>AbuseIPDB: {g.reputation.reputation}</Badge></div>}
         {g.investigation_id && <Link to={`/app/investigations/${g.investigation_id}`} className="text-xs text-brand mt-2 inline-flex items-center gap-1"><Link2 size={12} />{g.investigation_id}</Link>}
+        {(g.analysis_at || g.created_at || g.checked_at) && <p className="text-[11px] text-muted mt-2">{g.analysis_at || g.created_at ? 'Email analyzed' : 'Lookup checked'} · {fmt(g.analysis_at || g.created_at || g.checked_at)}</p>}
         <p className="text-[10px] text-muted mt-2">Approximate location — not an attacker’s identity.</p></div>))}</div>
   )
 }
 
 export function EvidencePanel({ id }: { id: string }) {
   const [d, setD] = useState<any>(null); const [res, setRes] = useState<any>(null); const [busy, setBusy] = useState(false); const [h, setH] = useState(''); const toast = useToast()
+  const shaIsValid = !h.trim() || /^[a-fA-F0-9]{64}$/.test(h.trim())
   const load = () => api(`/api/evidence/${id}`).then(setD).catch((e) => toast('err', e.message))
   useEffect(() => { setD(null); setRes(null); load() }, [id]) // eslint-disable-line
   const verify = async () => { setBusy(true); try { const r = await api('/api/evidence/verify', { body: { investigation_id: id, sha256: h.trim() || null } }); setRes(r); toast(r.verified ? 'ok' : 'err', r.verified ? 'Evidence verified — integrity intact' : 'Integrity check FAILED'); load() } catch (e: any) { toast('err', e.message) } finally { setBusy(false) } }
@@ -103,8 +109,9 @@ export function EvidencePanel({ id }: { id: string }) {
           <button className="btn-ghost !px-3" onClick={() => { copy(d.evidence.sha256); toast('info', 'Hash copied') }} aria-label="Copy hash"><Copy size={16} /></button></div>
         <p className="text-xs text-muted mt-2">{d.evidence.size} bytes · {d.evidence.filename}</p>
         {d.evidence.anchor && <p className="text-xs text-muted mt-1">Blockchain test-network anchor: <b>{d.evidence.anchor.status.replace('_', ' ')}</b>{d.evidence.anchor.tx_hash ? <> · tx <span className="font-mono break-all">{d.evidence.anchor.tx_hash}</span></> : null}</p>}
-        <div className="grid sm:grid-cols-[1fr_auto] gap-2 mt-4"><input className="input font-mono text-xs" placeholder="Optional: paste a SHA-256 to compare with the evidence" value={h} onChange={(e) => setH(e.target.value)} />
-          <button className="btn-primary" onClick={verify} disabled={busy}>{busy ? <Spinner /> : <ShieldCheck size={18} />}Verify integrity</button></div>
+        <div className="grid sm:grid-cols-[1fr_auto] gap-2 mt-4"><input className="input font-mono text-xs" aria-label="Optional SHA-256 to compare with evidence" placeholder="Optional: paste a SHA-256 to compare with the evidence" maxLength={64} value={h} onChange={(e) => setH(e.target.value)} />
+          <button className="btn-primary" onClick={verify} disabled={busy || !shaIsValid}>{busy ? <Spinner /> : <ShieldCheck size={18} />}Verify integrity</button></div>
+        {!shaIsValid && <p className="text-xs text-bad" role="alert">Enter exactly 64 hexadecimal characters for SHA-256.</p>}
         {res && <ul className="mt-4 space-y-2">{res.checks.map((c: any, i: number) => <li key={i} className="flex gap-2 text-sm">{c.passed ? <Check className="text-ok shrink-0" size={18} /> : <ShieldX className="text-bad shrink-0" size={18} />}<span><b>{c.name}</b><span className="text-muted text-xs block break-all">{c.detail}</span></span></li>)}</ul>}
       </div>
       <div className="card card-pad"><h3 className="font-bold mb-1">Append-only event history</h3><p className="text-xs text-muted mb-4">Each event embeds the previous event’s hash (tamper-evident hash chain — not a decentralised blockchain).</p>

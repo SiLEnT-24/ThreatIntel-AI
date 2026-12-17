@@ -3,7 +3,7 @@
 AI-powered email threat detection, forensic analysis, threat-intelligence correlation, IP geolocation and evidence management.
 Built for **SIH Problem Statement 26106** (AICTE · Cyber Security Cell).
 
-**Stack (see Figure 6.1 mapping below):** React + Vite + TypeScript + Tailwind + Recharts + Leaflet · FastAPI + Pydantic · MongoDB · OpenRouter · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
+**Stack (see Figure 6.1 mapping below):** React + Vite + TypeScript + Tailwind + Recharts + Leaflet + ArcGIS basemap · FastAPI + Pydantic · MongoDB · OpenRouter · VirusTotal / AbuseIPDB / Google Safe Browsing / IP-API · JWT + bcrypt · ReportLab.
 
 ## Folder structure
 ```

@@ -164,11 +164,11 @@ async def pdf(inv_id: str, user=Depends(current_user)):
 # ---------- geo overview (all IPs across visible cases) ----------
 @router.get("/api/geo/overview")
 async def geo_overview(user=Depends(current_user)):
-    cur = get_db().investigations.find({"deleted": {"$ne": True}, **scope(user)}, {"_id": 0, "investigation_id": 1, "geo": 1, "detection.classification": 1}).sort("created_at", -1).limit(100)
+    cur = get_db().investigations.find({"deleted": {"$ne": True}, **scope(user)}, {"_id": 0, "investigation_id": 1, "created_at": 1, "geo": 1, "detection.classification": 1}).sort("created_at", -1).limit(100)
     pts = []
     async for i in cur:
         for g in i.get("geo", []):
-            pts.append({**g, "investigation_id": i["investigation_id"], "classification_verdict": i["detection"]["classification"]})
+            pts.append({**g, "investigation_id": i["investigation_id"], "analysis_at": i.get("created_at"), "classification_verdict": i["detection"]["classification"]})
     reps = {}
     async for ind in get_db().indicators.find({"type": "ip", "source": {"$ne": None}}, {"_id": 0, "value": 1, "reputation": 1, "details": 1, "status": 1}):
         if ind["status"] == "ok":

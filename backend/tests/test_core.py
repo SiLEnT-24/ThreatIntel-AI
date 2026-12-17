@@ -1,7 +1,10 @@
 """Unit tests for the pure analysis engine (no DB or network needed)."""
 import os
+import pytest
 from app.services import email_parser as ep, forensics as fo, detector as de, evidence as ev, net, report
 from app.services.intel import Window, result
+from app.schemas import NoteIn, ProfileUpdate, RegisterIn, VerifyIn
+from pydantic import ValidationError
 
 S = os.path.join(os.path.dirname(__file__), "..", "sample_data")
 
@@ -93,6 +96,20 @@ def test_url_validation_blocks_ssrf_targets():
         except ValueError:
             pass
     assert net.validate_url("https://example.com/path")
+
+
+def test_profile_and_note_validation_rejects_blank_values():
+    with pytest.raises(ValidationError):
+        RegisterIn(name="  ", email="user@example.com", password="Password1")
+    with pytest.raises(ValidationError):
+        ProfileUpdate(name="  ")
+    with pytest.raises(ValidationError):
+        ProfileUpdate(new_password="        ")
+    with pytest.raises(ValidationError):
+        NoteIn(text="   ")
+    with pytest.raises(ValidationError):
+        VerifyIn(investigation_id="INV-1", sha256="not-a-sha256")
+    assert VerifyIn(investigation_id="INV-1", sha256=" " * 3).sha256 is None
 
 
 def test_pdf_builds():

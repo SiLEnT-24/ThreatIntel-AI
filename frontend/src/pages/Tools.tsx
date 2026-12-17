@@ -1,7 +1,7 @@
 import { Component, Fragment, lazy, Suspense, useState, useEffect, useRef, useMemo, FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, Bot, Send, Paperclip, UploadCloud, FileDown, Sun, Moon, KeyRound, Sparkles, ShieldCheck, Info } from 'lucide-react'
-import { api, download } from '../lib/api'
+import { api, download, setToken } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Badge, ClsBadge, Empty, PageHeader, Skeleton, Spinner, Table, Tabs, useLoad, useToast, repTone } from '../lib/ui'
 import { fmt } from '../lib/utils'
@@ -122,8 +122,8 @@ export function Intel() {
     <div><PageHeader title="Threat Intelligence" sub="Check indicators against VirusTotal, AbuseIPDB and Google Safe Browsing. Unavailable sources are labelled — never guessed." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'lookup', label: 'Indicator lookup' }, { id: 'nft', label: 'NFT contract' }, { id: 'case', label: 'Investigation IOCs' }]} />
       {tab === 'lookup' ? <div className="grid lg:grid-cols-[420px_1fr] gap-4 items-start">
-        <form onSubmit={go} className="card card-pad space-y-4"><div><label className="label">Indicator type</label><div className="grid grid-cols-4 gap-1.5">{['url', 'domain', 'ip', 'hash'].map((t) => <button type="button" key={t} onClick={() => setType(t)} className={`min-h-[44px] rounded-xl text-sm font-semibold capitalize border ${type === t ? 'bg-brand text-white border-brand' : 'border-line text-muted'}`}>{t}</button>)}</div></div>
-          <div><label className="label" htmlFor="iv">Value</label><input id="iv" required className="input font-mono text-xs" placeholder={{ url: 'https://example.com/login', domain: 'example.com', ip: '8.8.8.8', hash: 'SHA-256 / SHA-1 / MD5' }[type]} value={val} onChange={(e) => setVal(e.target.value)} /></div>
+        <form onSubmit={go} className="card card-pad space-y-4"><fieldset><legend className="label">Indicator type</legend><div className="grid grid-cols-4 gap-1.5">{['url', 'domain', 'ip', 'hash'].map((t) => <button type="button" key={t} aria-pressed={type === t} onClick={() => { setType(t); setVal(''); setRes(null) }} className={`min-h-[44px] rounded-xl text-sm font-semibold capitalize border ${type === t ? 'bg-brand text-white border-brand' : 'border-line text-muted'}`}>{t}</button>)}</div></fieldset>
+          <div><label className="label" htmlFor="iv">Value</label><input id="iv" required className="input font-mono text-xs" placeholder={{ url: 'https://example.com/login', domain: 'example.com', ip: '8.8.8.8', hash: 'SHA-256 / SHA-1 / MD5' }[type]} value={val} onChange={(e) => { setVal(e.target.value); setRes(null) }} /></div>
           <button className="btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Check indicator</button><p className="text-xs text-muted">URLs are only submitted to reputation services — never visited by this platform.</p></form>
         <div className="card card-pad min-h-40">{!res ? <Empty title="Results appear here" /> : <div className="space-y-4">
           <div><p className="text-xs text-muted">Indicator</p><p className="font-mono text-sm break-all">{res.indicator}</p>{res.classification && <Badge tone="brand">{res.classification} IP</Badge>}</div>
@@ -138,22 +138,46 @@ export function Intel() {
 }
 
 export function Geo() {
-  const { data, loading, error, reload } = useLoad(() => api('/api/geo/overview')); const [ip, setIp] = useState(''); const [one, setOne] = useState<any>(null); const toast = useToast(); const [busy, setBusy] = useState(false)
+  const { data, loading, error, reload } = useLoad(() => api('/api/geo/overview')); const [ip, setIp] = useState(''); const [lookupResults, setLookupResults] = useState<any[]>([]); const [selectedIp, setSelectedIp] = useState(''); const toast = useToast(); const [busy, setBusy] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
-  const look = async (e: FormEvent) => { e.preventDefault(); setOne(null); setBusy(true); try { setOne(await api(`/api/geolocation/${encodeURIComponent(ip.trim())}`)) } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
-  const pts = useMemo(() => (data?.points || []).filter((p: any) => p.classification === 'public' || p.status !== 'not_applicable'), [data?.points])
-  useEffect(() => { if (one?.status === 'ok' && one.lat != null && one.lon != null) mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [one])
+  const look = async (e: FormEvent) => {
+    e.preventDefault()
+    const addresses = Array.from(new Set(ip.split(/[\s,;]+/).filter(Boolean)))
+    if (addresses.length > 8) { toast('err', 'Look up up to 8 IP addresses at a time.'); return }
+    setBusy(true)
+    try {
+      const results = await Promise.allSettled(addresses.map((address) => api(`/api/geolocation/${encodeURIComponent(address)}`)))
+      const found = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
+      setLookupResults(found)
+      const failures = results.flatMap((result) => result.status === 'rejected'
+        ? [result.reason instanceof Error ? result.reason.message : String(result.reason)]
+        : [])
+      if (failures.length) toast('err', failures.join('; '))
+    } finally { setBusy(false) }
+  }
+  const pts = useMemo(() => {
+    const byIp = new Map((data?.points || [])
+      .filter((point: any) => point.classification === 'public')
+      .map((point: any) => [point.ip, point]))
+    lookupResults.filter((point) => point.classification === 'public').forEach((point) => byIp.set(point.ip, point))
+    return Array.from(byIp.values())
+  }, [data?.points, lookupResults])
+  const selectIp = (point: any) => {
+    setSelectedIp(point.ip)
+    mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  const focusPoint = pts.find((point: any) => point.ip === selectedIp)
   return (
     <div><PageHeader title="IP Geolocation" sub="Approximate locations of IPs found across your investigations. Private and reserved addresses are never geolocated." />
-      <div className="card card-pad mb-4 flex gap-2 items-start rounded-2xl"><Info size={18} className="text-brand shrink-0 mt-0.5" /><p className="text-sm text-muted">Geolocation reflects where an IP address is registered or routed. It is <b className="text-ink">approximate</b> and must never be treated as an attacker’s physical location or identity.</p></div>
+      <div className="card card-pad mb-4 flex gap-2 items-start rounded-2xl"><Info size={18} className="text-brand shrink-0 mt-0.5" /><p className="text-sm text-muted">Geolocation reflects where a public IP address is registered or routed. Private/reserved IPs remain visible in the results below, marked location unavailable; they are never sent to external geolocation services or plotted.</p></div>
       <div ref={mapRef} className="relative overflow-hidden rounded-lg">
-        <Suspense fallback={<Skeleton className="h-[420px]" />}><GeoMap points={pts} focusPoint={one} height={420} /></Suspense>
+        <Suspense fallback={<Skeleton className="h-[420px]" />}><GeoMap points={pts} focusPoint={focusPoint} height={420} /></Suspense>
         {loading && <div className="absolute right-3 top-3 z-[500] rounded-full border border-line bg-surface/90 px-3 py-1.5 text-xs text-muted shadow" role="status">Loading IP locations…</div>}
       </div>
       {error && <div className="card card-pad mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-bad" role="alert"><span>Could not load saved IP locations: {error}</span><button className="btn-ghost" onClick={() => void reload()}>Retry</button></div>}
-      {!loading && !error && data && <div className="mt-5"><IpCards points={data.points} /></div>}
-      <form onSubmit={look} className="card card-pad mt-5"><h3 className="font-bold mb-3">Look up a single IP</h3><div className="flex flex-col sm:flex-row gap-2"><input className="input font-mono" placeholder="e.g. 8.8.8.8" value={ip} onChange={(e) => setIp(e.target.value)} required /><button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Locate</button></div>
-        {one && <div className="mt-4"><IpCards points={[one]} /></div>}</form>
+      {!loading && !error && data && <div className="mt-5"><IpCards points={data.points} onSelectIp={selectIp} /></div>}
+      <form onSubmit={look} className="card card-pad mt-5"><h3 className="font-bold mb-3">Look up multiple IPs</h3><label className="label" htmlFor="geo-ips">IP addresses (up to 8)</label><div className="flex flex-col sm:flex-row gap-2"><input id="geo-ips" className="input font-mono" maxLength={512} placeholder="Separate addresses with commas or spaces" value={ip} onChange={(e) => setIp(e.target.value)} required /><button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : <Search size={18} />}Locate</button></div>
+        {lookupResults.length > 0 && <div className="mt-4"><IpCards points={lookupResults} onSelectIp={selectIp} /></div>}</form>
     </div>
   )
 }
@@ -233,7 +257,7 @@ function AssistantChat() {
               m.role === 'error' ? <div key={i} className="max-w-[95%] rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad" role="alert">{m.answer}</div> :
                 <div key={i} className="max-w-[95%]"><div className="rounded-2xl rounded-bl-sm bg-surface2 border border-line px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed">{m.answer}</div></div>)}
             {busy && <div className="flex items-center gap-2 text-sm text-muted"><Spinner size={16} />{hasInvestigation ? 'Reviewing the findings…' : 'Preparing a clear answer…'}</div>}<div ref={end} /></div>
-          <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" placeholder={hasInvestigation ? 'Ask about this email in plain language…' : 'Ask a question — answers are explained simply…'} value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
+          <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="p-3 border-t border-line flex gap-2"><input className="input" aria-label={hasInvestigation ? 'Question about this investigation' : 'Cybersecurity question'} placeholder={hasInvestigation ? 'Ask about this email in plain language…' : 'Ask a question — answers are explained simply…'} value={q} onChange={(e) => setQ(e.target.value)} maxLength={1000} /><button className="btn-primary !px-4" disabled={busy || !q.trim()} aria-label="Send"><Send size={18} /></button></form></div></div>}
     </div>
   )
 }
@@ -244,7 +268,7 @@ export function Attachments() {
   const a = res?.analysis
   return (
     <div className="max-w-4xl mx-auto"><PageHeader title="Attachment Analyzer" sub="The file is hashed in memory and discarded. It is never executed, stored or uploaded — only its SHA-256 is checked." />
-      <div className="card card-pad"><div onClick={() => inp.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && inp.current?.click()} className="cursor-pointer rounded-2xl border-2 border-dashed border-line hover:border-brand/60 p-8 text-center"><Paperclip className="mx-auto text-brand mb-2" size={34} /><p className="font-semibold">{file ? file.name : 'Tap to choose a file to inspect'}</p><p className="text-xs text-muted">Max 10 MB</p><input ref={inp} type="file" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] || null); setRes(null) }} /></div>
+      <div className="card card-pad"><label htmlFor="attachment-file" className="block cursor-pointer rounded-2xl border-2 border-dashed border-line hover:border-brand/60 p-8 text-center focus-within:ring-2 focus-within:ring-brand/60"><Paperclip className="mx-auto text-brand mb-2" size={34} /><p className="font-semibold">{file ? file.name : 'Tap to choose a file to inspect'}</p><p className="text-xs text-muted">Max 10 MB</p><input id="attachment-file" ref={inp} type="file" className="sr-only" aria-label="Choose attachment to analyze" onChange={(e) => { setFile(e.target.files?.[0] || null); setRes(null) }} /></label>
         <button className="btn-primary mt-4 w-full sm:w-auto" disabled={!file || busy} onClick={go}>{busy ? <Spinner /> : <UploadCloud size={18} />}Analyse attachment</button></div>
       {res && <div className="card card-pad mt-4 space-y-4"><div className="grid sm:grid-cols-2 gap-3 text-sm">{[['File name', a.filename], ['Size', a.size + ' bytes'], ['Declared MIME', a.declared_mime || '—'], ['Expected from extension', a.expected_mime || '—'], ['Detected from content', a.detected_mime || 'unknown']].map(([k, v]) => <div key={k}><p className="text-xs text-muted">{k}</p><p className="break-all">{v}</p></div>)}</div>
         <div><p className="text-xs text-muted">SHA-256</p><code className="text-xs font-mono break-all">{a.sha256}</code></div>
@@ -270,12 +294,12 @@ export function Reports() {
 
 export function Profile() {
   const { user, refresh } = useAuth(); const [name, setName] = useState(user?.name || ''); const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [busy, setBusy] = useState(false); const toast = useToast()
-  const save = async (e: FormEvent) => { e.preventDefault(); setBusy(true); try { await api('/api/auth/profile', { method: 'PATCH', body: { name, ...(nw ? { current_password: cur, new_password: nw } : {}) } }); await refresh(); setCur(''); setNw(''); toast('ok', 'Profile updated') } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
+  const save = async (e: FormEvent) => { e.preventDefault(); setBusy(true); try { const result = await api<{ token?: string }>('/api/auth/profile', { method: 'PATCH', body: { name, ...(nw ? { current_password: cur, new_password: nw } : {}) } }); if (result.token) setToken(result.token); await refresh(); setCur(''); setNw(''); toast('ok', 'Profile updated') } catch (x: any) { toast('err', x.message) } finally { setBusy(false) } }
   return (
     <div className="max-w-2xl"><PageHeader title="Profile" />
       <div className="card card-pad flex items-center gap-4 mb-4"><div className="h-16 w-16 rounded-full bg-brand grid place-items-center text-2xl font-bold text-white">{user?.name[0]?.toUpperCase()}</div><div><p className="font-bold text-lg">{user?.name}</p><p className="text-sm text-muted">{user?.email}</p><div className="mt-1"><Badge tone="accent">{user?.role}</Badge></div></div></div>
-      <form onSubmit={save} className="card card-pad space-y-4"><div><label className="label" htmlFor="pn">Name</label><input id="pn" className="input" minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="grid sm:grid-cols-2 gap-3"><div><label className="label" htmlFor="pc">Current password</label><input id="pc" type="password" autoComplete="current-password" className="input" value={cur} onChange={(e) => setCur(e.target.value)} /></div><div><label className="label" htmlFor="pw">New password</label><input id="pw" type="password" autoComplete="new-password" className="input" minLength={8} value={nw} onChange={(e) => setNw(e.target.value)} /></div></div>
+      <form onSubmit={save} className="card card-pad space-y-4"><div><label className="label" htmlFor="pn">Name</label><input id="pn" className="input" autoComplete="name" minLength={2} maxLength={80} required value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="grid sm:grid-cols-2 gap-3"><div><label className="label" htmlFor="pc">Current password</label><input id="pc" type="password" autoComplete="current-password" className="input" maxLength={128} required={!!nw} value={cur} onChange={(e) => setCur(e.target.value)} /></div><div><label className="label" htmlFor="pw">New password</label><input id="pw" type="password" autoComplete="new-password" className="input" minLength={8} maxLength={128} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,128}" title="Use at least 8 characters, including letters and numbers." value={nw} onChange={(e) => setNw(e.target.value)} /><p className="text-xs text-muted mt-1.5">If changing it: at least 8 characters, including letters and numbers.</p></div></div>
         <button className="btn-primary" disabled={busy}>{busy && <Spinner />}Save changes</button></form></div>
   )
 }

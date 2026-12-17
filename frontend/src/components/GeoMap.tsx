@@ -25,10 +25,14 @@ export function GeoMap({ points, height = 380, focusPoint }: { points: any[]; he
       updateWhenZooming: false,
       keepBuffer: 2,
     }).addTo(map)
-    const frame = requestAnimationFrame(() => map.invalidateSize({ pan: false }))
+    const resizeMap = () => map.invalidateSize({ pan: false })
+    const frame = requestAnimationFrame(resizeMap)
+    const observer = new ResizeObserver(resizeMap)
+    observer.observe(el.current)
 
     return () => {
       cancelAnimationFrame(frame)
+      observer.disconnect()
       map.remove()
       mapRef.current = null
       markersRef.current = null
@@ -73,13 +77,14 @@ export function GeoMap({ points, height = 380, focusPoint }: { points: any[]; he
       if (focused) marker.openPopup()
     })
 
-    if (selected) map.flyTo([selected.lat, selected.lon], 6, { duration: 0.6 })
+    if (selected) map.flyTo([selected.lat, selected.lon], 6, { duration: 0.8, easeLinearity: 0.25 })
     else if (locations.length) {
       map.fitBounds(L.latLngBounds(locations.map((point) => [point.lat, point.lon] as [number, number])), {
         padding: [40, 40],
         maxZoom: 6,
         animate: true,
         duration: 0.6,
+        easeLinearity: 0.25,
       })
     } else {
       map.setView([20, 10], 2)

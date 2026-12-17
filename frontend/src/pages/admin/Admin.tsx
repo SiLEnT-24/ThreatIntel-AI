@@ -20,7 +20,7 @@ export function UsersPage() {
     <div><PageHeader title="User Management" sub="Assign roles and enable or disable accounts." />
       <div className="card card-pad">{loading ? <Skeleton className="h-60" /> : <Table><thead><tr><th className="th">User</th><th className="th">Role</th><th className="th">Cases</th><th className="th">Joined</th><th className="th">Status</th></tr></thead>
         <tbody>{(data || []).map((u: any) => <tr key={u.id}><td className="td"><p className="font-semibold">{u.name}</p><p className="text-xs text-muted">{u.email}</p></td>
-          <td className="td"><select className="input !min-h-[38px] !w-auto" disabled={u.id === user?.id} value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>{['admin', 'analyst', 'user'].map((r) => <option key={r}>{r}</option>)}</select></td>
+          <td className="td"><select className="input !min-h-[38px] !w-auto" aria-label={`Role for ${u.name}`} disabled={u.id === user?.id} value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>{['admin', 'analyst', 'user'].map((r) => <option key={r}>{r}</option>)}</select></td>
           <td className="td">{u.investigations}</td><td className="td text-xs text-muted">{fmt(u.created_at)}</td>
           <td className="td"><button disabled={u.id === user?.id} onClick={() => upd(u.id, { is_active: !u.is_active })} className="disabled:opacity-40"><Badge tone={u.is_active ? 'ok' : 'bad'}>{u.is_active ? 'Active' : 'Disabled'}</Badge></button></td></tr>)}</tbody></Table>}</div></div>
   )
@@ -29,7 +29,7 @@ export function UsersPage() {
 export function AuditPage() {
   const [action, setAction] = useState(''); const { data, loading } = useLoad(() => api('/api/admin/audit-logs' + (action ? `?action=${encodeURIComponent(action)}` : '')), [action])
   return (
-    <div><PageHeader title="Audit Logs" sub="Security-relevant actions, newest first."><input className="input sm:w-64" placeholder="Filter by action (e.g. login)" value={action} onChange={(e) => setAction(e.target.value)} /></PageHeader>
+    <div><PageHeader title="Audit Logs" sub="Security-relevant actions, newest first."><input className="input sm:w-64" aria-label="Filter audit logs by action" placeholder="Filter by action (e.g. login)" value={action} onChange={(e) => setAction(e.target.value)} /></PageHeader>
       <div className="card card-pad">{loading ? <Skeleton className="h-60" /> : !data?.length ? <Empty title="No log entries" /> : <Table><thead><tr><th className="th">Time</th><th className="th">User</th><th className="th">Action</th><th className="th">Investigation</th><th className="th">Detail</th></tr></thead>
         <tbody>{data.map((l: any) => <tr key={l.id}><td className="td text-xs text-muted whitespace-nowrap">{fmt(l.timestamp)}</td><td className="td text-xs">{l.user_email || '—'}</td><td className="td"><Badge tone={l.action.includes('failed') ? 'bad' : 'brand'}>{l.action}</Badge></td><td className="td font-mono text-xs">{l.investigation_id || '—'}</td><td className="td text-xs text-muted break-all max-w-[240px]">{l.detail}</td></tr>)}</tbody></Table>}</div></div>
   )
